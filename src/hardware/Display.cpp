@@ -22,6 +22,12 @@ extern const lv_font_t font_osc_data;
 extern const lv_font_t font_osc_data;
 extern const lv_font_t font_tiny_data;
 
+/* Small battery current arrows (right = charge, left = discharge). */
+static const lv_point_precise_t kArrowShaftR[] = {{0, 6}, {7, 6}};
+static const lv_point_precise_t kArrowHeadR[]  = {{3, 2}, {9, 6}, {3, 10}};
+static const lv_point_precise_t kArrowShaftL[] = {{2, 6}, {9, 6}};
+static const lv_point_precise_t kArrowHeadL[]  = {{6, 2}, {0, 6}, {6, 10}};
+
 /* ST7789 via ESP-IDF esp_lcd + SPI2 (FSPI), DMA double-buffered flush */
 #define LCD_CMD_CASET 0x2A
 #define LCD_CMD_RASET 0x2B
@@ -149,6 +155,43 @@ void Display::begin(App &app) {
     lv_sysmon_hide_performance(g_disp);
     m_statsApplied = false;
 
+    /* Battery current direction arrows: left side, vertically centered on the
+     * battery current value (label created at y=56 with font_lbl). */
+    int arrowY = 56 + lv_font_get_line_height(font_lbl) / 2 - 6;
+    m_batArrowBox = lv_obj_create(m_screen1);
+    lv_obj_set_pos(m_batArrowBox, 19, arrowY);
+    lv_obj_set_size(m_batArrowBox, 36, 18);
+    lv_obj_set_style_bg_opa(m_batArrowBox, 0, 0);
+    lv_obj_set_style_border_width(m_batArrowBox, 0, 0);
+    lv_obj_set_style_pad_all(m_batArrowBox, 0, 0);
+    lv_obj_remove_flag(m_batArrowBox, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(m_batArrowBox, LV_OBJ_FLAG_SCROLLABLE);
+
+    m_batArrow = lv_obj_create(m_batArrowBox);
+    lv_obj_set_pos(m_batArrow, 0, 3);
+    lv_obj_set_size(m_batArrow, 34, 12);
+    lv_obj_set_style_bg_opa(m_batArrow, 0, 0);
+    lv_obj_set_style_border_width(m_batArrow, 0, 0);
+    lv_obj_set_style_pad_all(m_batArrow, 0, 0);
+    lv_obj_remove_flag(m_batArrow, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(m_batArrow, LV_OBJ_FLAG_SCROLLABLE);
+
+    for (int i = 0; i < 3; i++) {
+        m_batArrowShaft[i] = lv_line_create(m_batArrow);
+        m_batArrowHead[i] = lv_line_create(m_batArrow);
+        lv_obj_set_pos(m_batArrowShaft[i], i * 12, 0);
+        lv_obj_set_pos(m_batArrowHead[i], i * 12, 0);
+        lv_obj_set_style_line_width(m_batArrowShaft[i], 2, 0);
+        lv_obj_set_style_line_width(m_batArrowHead[i], 2, 0);
+        lv_obj_set_style_line_rounded(m_batArrowShaft[i], true, 0);
+        lv_obj_set_style_line_rounded(m_batArrowHead[i], true, 0);
+        lv_obj_set_style_line_color(m_batArrowShaft[i], lv_color_hex(0x22C55E), 0);
+        lv_obj_set_style_line_color(m_batArrowHead[i], lv_color_hex(0x22C55E), 0);
+        lv_line_set_points(m_batArrowShaft[i], kArrowShaftR, 2);
+        lv_line_set_points(m_batArrowHead[i], kArrowHeadR, 3);
+    }
+    lv_obj_add_flag(m_batArrowBox, LV_OBJ_FLAG_HIDDEN);
+
     lv_timer_create(&Display::timerCb, 200, this);   /* 5 Hz screen data refresh */
 
     m_ready = true;
@@ -182,6 +225,7 @@ void Display::notify(const char *title, const char *value, uint32_t durationMs,
 void Display::update() {
     if (!m_ready) return;
     lv_timer_handler();
+    updateBatteryEffects();
 
     /* transient notification banner on the top layer */
     if (m_toastPending) {
@@ -983,10 +1027,56 @@ void Display::paintBattery(float soc) {
     if (fh > 24) fh = 24;
     lv_obj_set_height(ui_batt_fill, fh);
     lv_obj_set_y(ui_batt_fill, 32 - fh);
-    lv_color_t fc = soc > 50 ? lv_color_hex(0x00FF00)
-                   : soc > 25 ? lv_color_hex(0xFFFF00)
-                              : lv_color_hex(0xFF0000);
-    lv_obj_set_style_bg_color(ui_batt_fill, fc, 0);
+    /* Fill colour is driven by updateBatteryEffects() (charge/discharge pulse). */
+}
+
+void Display::updateBatteryEffects() {
+    if (!m_app) return;
+    App &a = *m_app;
+    float ic = a.batCurrentCharge();          /* positive = charging */
+    bool charging = (ic > 0.02f);
+    bool discharging = (ic < -0.02f);
+
+    if (m_batArrowBox && m_batArrow) {
+        static int lastDir = 0;
+        int dir = charging ? 1 : (discharging ? -1 : 0);
+        if (dir == 0) {
+            lv_obj_add_flag(m_batArrowBox, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_remove_flag(m_batArrowBox, LV_OBJ_FLAG_HIDDEN);
+            lv_color_t col = lv_color_hex(charging ? 0x22C55E : 0xF59E0B);
+            if (dir != lastDir) {
+                lastDir = dir;
+                for (int i = 0; i < 3; i++) {
+                    if (!m_batArrowShaft[i] || !m_batArrowHead[i]) continue;
+                    lv_obj_set_style_line_color(m_batArrowShaft[i], col, 0);
+                    lv_obj_set_style_line_color(m_batArrowHead[i], col, 0);
+                    lv_line_set_points(m_batArrowShaft[i],
+                                       charging ? kArrowShaftR : kArrowShaftL, 2);
+                    lv_line_set_points(m_batArrowHead[i],
+                                       charging ? kArrowHeadR : kArrowHeadL, 3);
+                }
+            }
+            const int boxW = 36, childW = 34, cycle = 700;
+            float k = (float)(millis() % cycle) / (float)cycle;
+            int x = charging ? (int)(-childW + k * (boxW + childW))
+                             : (int)(boxW - k * (boxW + childW));
+            lv_obj_set_pos(m_batArrow, x, 3);
+        }
+    }
+
+    if (!ui_batt_fill) return;
+    if (charging) {
+        lv_obj_set_style_bg_color(ui_batt_fill, lv_color_hex(0x00FF00), 0);
+    } else if (discharging) {
+        lv_obj_set_style_bg_color(ui_batt_fill, lv_color_hex(0xFFA500), 0);
+    } else {
+        float soc = a.batSOC();
+        lv_color_t fc = soc > 50 ? lv_color_hex(0x00FF00)
+                       : soc > 25 ? lv_color_hex(0xFFFF00)
+                                  : lv_color_hex(0xFF0000);
+        lv_obj_set_style_bg_color(ui_batt_fill, fc, 0);
+    }
 }
 
 void Display::updateLabels() {

@@ -94,6 +94,11 @@ private:
     lv_obj_t *m_s2c1V=nullptr, *m_s2c1A=nullptr, *m_s2c1W=nullptr, *m_s2c1Wh=nullptr;
     lv_obj_t *m_s2soc=nullptr, *m_s2fill=nullptr, *m_s2batWh=nullptr;
     lv_obj_t *m_s2lblA2=nullptr, *m_s2lblC1=nullptr;
+    lv_obj_t *m_batArrowBox = nullptr;  /* flowing charge/discharge arrows */
+    lv_obj_t *m_batArrow = nullptr;     /* moving container */
+    lv_obj_t *m_batArrowShaft[3] = {};
+    lv_obj_t *m_batArrowHead[3] = {};
+    void updateBatteryEffects();        /* arrow motion + battery icon state */
     PowerChannel m_s2Top = CH_A1;     /* screen2 top/bottom port selection */
     PowerChannel m_s2Bot = CH_C2;
     uint8_t m_s2Sel = 0;              /* 0 none, 1 top, 2 bottom */

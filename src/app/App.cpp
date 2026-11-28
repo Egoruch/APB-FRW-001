@@ -1048,7 +1048,7 @@ void App::monitorLoop() {
                         m_chargeWh = 0.0f;
                         char val[12];
                         snprintf(val, sizeof(val), "%.0f%%", batSOC());
-                        display.notify("CHARGING", val, 4500, 0xF59E0B);
+                        display.notify("CHARGING", val, 4500, 0x22C55E);
                         Serial.printf("[batt] charging started (%s)\r\n", val);
                     }
                 } else {
