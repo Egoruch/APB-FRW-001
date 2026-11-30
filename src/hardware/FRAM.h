@@ -11,6 +11,7 @@ class FRAM {
 public:
     void begin();
     bool isPresent() const { return m_present; }
+    bool reprobe();                 /* retry the presence probe after a boot miss */
     bool storageValid() const { return m_valid; }
 
     /* payload access */

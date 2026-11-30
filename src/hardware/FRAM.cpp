@@ -96,6 +96,19 @@ void FRAM::begin() {
     }
 }
 
+bool FRAM::reprobe() {
+    if (m_present) return true;
+    if (!i2cBusLock(500)) return false;
+    Wire.beginTransmission(FRAM_ADDR_BASE);
+    bool ok = (Wire.endTransmission() == 0);
+    i2cBusUnlock();
+    if (ok) {
+        m_present = true;
+        LOG_INFO("FRAM recovered after retry");
+    }
+    return ok;
+}
+
 bool FRAM::reloadConfig() {
     if (!m_present) return false;
     bool ok1 = false;

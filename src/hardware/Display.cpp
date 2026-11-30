@@ -1066,17 +1066,13 @@ void Display::updateBatteryEffects() {
     }
 
     if (!ui_batt_fill) return;
-    if (charging) {
-        lv_obj_set_style_bg_color(ui_batt_fill, lv_color_hex(0x00FF00), 0);
-    } else if (discharging) {
-        lv_obj_set_style_bg_color(ui_batt_fill, lv_color_hex(0xFFA500), 0);
-    } else {
-        float soc = a.batSOC();
-        lv_color_t fc = soc > 50 ? lv_color_hex(0x00FF00)
-                       : soc > 25 ? lv_color_hex(0xFFFF00)
-                                  : lv_color_hex(0xFF0000);
-        lv_obj_set_style_bg_color(ui_batt_fill, fc, 0);
-    }
+    /* Battery icon keeps its SOC colour thresholds; direction is shown only
+     * by the arrows, not by changing the fill colour. */
+    float soc = a.batSOC();
+    lv_color_t fc = soc > 50 ? lv_color_hex(0x00FF00)
+                   : soc > 25 ? lv_color_hex(0xFFFF00)
+                              : lv_color_hex(0xFF0000);
+    lv_obj_set_style_bg_color(ui_batt_fill, fc, 0);
 }
 
 void Display::updateLabels() {

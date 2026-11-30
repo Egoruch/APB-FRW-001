@@ -316,7 +316,7 @@ void App::calibrateCapacityFromWh() {
     float wh = energy.energyWh(CH_BAT);
     if (wh < 5.0f) return;
     float mah = wh * 1000.0f / BATTERY_NOMINAL_VOLTAGE;
-    if (mah < 5000.0f || mah > 60000.0f) return;
+    if (mah < 500.0f || mah > 60000.0f) return;
     battery.setCapacityMah(mah);
     battery.anchorFull();              /* learn full mAh, coulomb SOC=100% */
     Serial.printf("[batt] capacity measured: %.0f mAh total (%.1f Wh / 3.7V), full %.1f Wh\r\n",
@@ -780,6 +780,7 @@ void App::monitorLoop() {
     /* Re-read FRAM config now that the i2c-ng bus has settled (deep-sleep wake).
      * If still invalid/uninitialized, write defaults once. Restore the light
      * regime from the (possibly just-loaded) config. */
+    if (!fram.isPresent()) fram.reprobe();
     if (fram.isPresent() && !fram.reloadConfig()) {
         persist_defaults(fram.data());
         fram.save();
@@ -796,6 +797,24 @@ void App::monitorLoop() {
         monitor.sampleAll();
         energy.update();
         battery.update(-batCurrent());   /* coulomb counter: positive = charging */
+        {
+            /* FRAM can miss the boot probe on the i2c-ng settling transient;
+             * retry in the background so settings/counters are not lost for
+             * the whole session. */
+            static uint32_t lastFramProbe = 0;
+            if (!fram.isPresent() &&
+                (uint32_t)(millis() - lastFramProbe) >= 2000UL) {
+                lastFramProbe = millis();
+                if (fram.reprobe()) {
+                    if (!fram.reloadConfig()) {
+                        persist_defaults(fram.data());
+                        fram.save();
+                    }
+                    battery.begin();
+                    Serial.println("[fram] storage recovered");
+                }
+            }
+        }
         {
             float bv = batVoltage();
             if (!m_batVInit) { m_batVMin = m_batVMax = bv; m_batVInit = true; }
