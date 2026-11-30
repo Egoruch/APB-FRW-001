@@ -15,6 +15,7 @@
 /* Battery over-voltage protection: latch the IP5356 chargers off at/above
  * this cell voltage; require an unplug before clearing the latch. */
 #define BATTERY_OVP_CUTOFF_V       4.20f
+#define BATTERY_OVP_HARD_LIMIT_V   4.25f    /* independent emergency cutoff */
 #define BATTERY_OVP_DEBOUNCE_MS    1000UL
 #define BATTERY_OVP_CLEAR_MS       5000UL
 

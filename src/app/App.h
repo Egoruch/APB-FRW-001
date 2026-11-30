@@ -125,6 +125,7 @@ public:
     bool startEloadSweep();
     void stopEloadSweep();
     bool eloadRunning() const { return m_eloadRunning; }
+    bool eloadActive() const { return m_eloadRunning || power.getELoadPercent() > 0.5f; }
     static void eloadSweepTask(void *p);
     void eloadSetPercent(float p);
     float eloadR() const { return m_eloadR; }

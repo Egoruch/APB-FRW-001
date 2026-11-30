@@ -753,6 +753,23 @@ bool App::enableChargingIPs() {
     if (monitor.get(CH_C2).voltage > 3.7f) chs[n++] = 1;
     if (n == 0) return false;
 
+    /* Never re-enable a charger on a pack that is already at/above the
+     * cutoff: after a reboot the OVP latch is cleared, and the PMIC defaults
+     * to charging, so an unconditional enable would briefly overcharge. */
+    float vbat = batVoltage();
+    if (vbat >= m_ovpCutoffV) {
+        Serial.printf("[batt] charger at %.2f V >= cutoff %.2f V -> charging kept OFF\n",
+                      vbat, m_ovpCutoffV);
+        if (!m_chargeOvpLatched) {
+            m_chargeOvpLatched = true;
+            m_ovpSince = millis();
+            m_ovpTripVoltage = vbat;
+            m_ovpTripMs = millis();
+            display.notify("OVERVOLTAGE", "CHG OFF", 4500, 0xEF4444);
+        }
+        return disableChargingIPs();
+    }
+
     bool any = false;
     for (int i = 0; i < n; i++) {
         uint8_t ch = chs[i];
@@ -848,6 +865,22 @@ void App::monitorLoop() {
                 }
             }
         }
+        /* Manual ELOAD: protect the pack from over-discharge. The sweep has
+         * its own check, but a hand-set duty needs the same guard. */
+        {
+            static bool eloadLowLatch = false;
+            if (!m_eloadRunning && power.getELoadPercent() > 0.5f &&
+                batVoltage() < BATTERY_EMPTY_VOLTAGE) {
+                eloadSetPercent(0);
+                if (!eloadLowLatch) {
+                    eloadLowLatch = true;
+                    Serial.println("[eload] manual load OFF: battery empty");
+                    display.notify("ELOAD OFF", "LOW BAT", 4500, 0xEF4444);
+                }
+            } else if (power.getELoadPercent() <= 0.5f) {
+                eloadLowLatch = false;
+            }
+        }
         /* BLE connect -> small "ty-dy-dy" sound (once) */
         {
             static bool blePrev = ble.connected();
@@ -912,7 +945,7 @@ void App::monitorLoop() {
                 rgbPulse(255, 190, 40);
             }
             prevLd = ld;
-            m_externalActive = chg || ld || m_eloadRunning;   /* active charge/load keeps UI awake */
+            m_externalActive = chg || ld || eloadActive();   /* active charge/load keeps UI awake */
 
             /* Wake an idle UI on a NEW USB connection. Each source must be
              * absent for 5 s before it can wake again, so load/current noise
@@ -999,24 +1032,34 @@ void App::monitorLoop() {
                 m_chargerAbsentSince = 0;
 
                 if (!m_chargeOvpLatched) {
-                    if (chargingNow && vbat >= ovpTripV) {
+                    /* Independent hard limit: trip immediately even if the
+                     * user cutoff is set high or the charge current reads
+                     * low. Normal cutoff uses the debounce below. */
+                    bool hard = vbat >= BATTERY_OVP_HARD_LIMIT_V;
+                    if (hard || (chargingNow && vbat >= ovpTripV)) {
                         if (!m_ovpSince) m_ovpSince = now;
-                        if ((uint32_t)(now - m_ovpSince) >= BATTERY_OVP_DEBOUNCE_MS) {
+                        if (hard || (uint32_t)(now - m_ovpSince) >= BATTERY_OVP_DEBOUNCE_MS) {
                             m_chargeOvpLatched = true;
                             m_ovpSince = now;
                             m_ovpTripVoltage = vbat;
                             m_ovpTripMs = now;
                             m_ovpLastAttempt = now;
-                            out.printf("[batt] OVERVOLTAGE %.2f V >= %.2f V cutoff -> chargers OFF (latched)\r\n", vbat, m_ovpCutoffV);
-                            if (m_ovpCutoffV >= 4.15f) {
-                                /* full-charge cutoff: treat as charge complete */
-                                startChargeDoneAlarm();
-                                calibrateCapacityFromWh();
-                                m_fullSeq = 1;
-                                m_fullSeqMs = millis();
-                                m_fullScreenOff = false;
+                            if (hard) {
+                                out.printf("[batt] OVERVOLTAGE %.2f V >= HARD %.2f V -> chargers OFF (latched)\r\n",
+                                           vbat, BATTERY_OVP_HARD_LIMIT_V);
+                                display.notify("OVERVOLTAGE", "HARD OFF", 4500, 0xEF4444);
                             } else {
-                                display.notify("OVERVOLTAGE", "CHG OFF", 4500, 0xEF4444);
+                                out.printf("[batt] OVERVOLTAGE %.2f V >= %.2f V cutoff -> chargers OFF (latched)\r\n", vbat, m_ovpCutoffV);
+                                if (m_ovpCutoffV >= 4.15f) {
+                                    /* full-charge cutoff: treat as charge complete */
+                                    startChargeDoneAlarm();
+                                    calibrateCapacityFromWh();
+                                    m_fullSeq = 1;
+                                    m_fullSeqMs = millis();
+                                    m_fullScreenOff = false;
+                                } else {
+                                    display.notify("OVERVOLTAGE", "CHG OFF", 4500, 0xEF4444);
+                                }
                             }
                             if (!disableChargingIPs())
                                 out.println("[batt] OVP: no IP5356 charger acknowledged the cutoff");
@@ -1160,7 +1203,7 @@ void App::monitorLoop() {
         {
             float soc = batSOC();
             bool charging = batCurrent() < -0.05f;   /* negative = into the pack */
-            if (!m_eloadRunning) {
+            if (!eloadActive()) {
                 static uint32_t clearSince = 0;
                 bool clearCandidate = (soc >= BATTERY_LOW_CLEAR_PCT) && !charging;
                 if (clearCandidate) {
@@ -1189,7 +1232,7 @@ void App::monitorLoop() {
         /* charge-full sequence: green+beep -> screen off -> green -> sleep */
         if (m_fullSeq) {
             bool load = fabsf(monitor.get(CH_A1).current) > 0.05f ||
-                        fabsf(monitor.get(CH_A2).current) > 0.05f || m_eloadRunning;
+                        fabsf(monitor.get(CH_A2).current) > 0.05f || eloadActive();
             bool charger = (monitor.get(CH_C1).voltage > 3.7f) ||
                            (monitor.get(CH_C2).voltage > 3.7f);
             if (load || !charger) {              /* abort: something else is active */
@@ -1230,7 +1273,7 @@ void App::monitorLoop() {
             bool charger = (monitor.get(CH_C1).voltage > 3.7f) ||
                            (monitor.get(CH_C2).voltage > 3.7f);
             bool load = fabsf(monitor.get(CH_A1).current) > 0.05f ||
-                        fabsf(monitor.get(CH_A2).current) > 0.05f || m_eloadRunning;
+                        fabsf(monitor.get(CH_A2).current) > 0.05f || eloadActive();
             bool high = batVoltage() >= (float)m_sleepVmv / 1000.0f;
             if (m_sleepMin > 0 && !charger && !load && high) {
                 if (!m_sleepSince) m_sleepSince = millis();
