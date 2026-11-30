@@ -7,6 +7,7 @@
 #include "infra/Logger.h"
 #include "infra/SerialOutput.h"
 #include "infra/I2CBus.h"
+#include "infra/Watchdog.h"
 #include <Wire.h>
 #include <esp_sleep.h>
 #include <freertos/FreeRTOS.h>
@@ -54,6 +55,7 @@ bool App::postCommand(const char *cmd) {
 void App::begin() {
     s_inst = this;
     m_lastActivityMs = millis();
+    wdt::init(10000);   /* 10 s task watchdog, panic on timeout */
 
     i2cBusInit();
     Logger::instance().begin();
@@ -793,7 +795,9 @@ void App::monitorLoop() {
                   (unsigned)fram.data().lightPercent, (unsigned)m_lightSelect,
                   (unsigned)(fram.storageValid() ? 1 : 0));
     if (!time.present()) time.begin(&fram);
+    wdt::add();
     for (;;) {
+        wdt::feed();
         monitor.sampleAll();
         energy.update();
         battery.update(-batCurrent());   /* coulomb counter: positive = charging */
@@ -1317,21 +1321,27 @@ void App::uiLoop() {
     /* default to 100% brightness after boot; only restore a saved non-zero value */
     uint8_t saved = fram.data().displayBrightness;
     display.setBrightness(saved ? saved : DISP_BL_DEFAULT);
+    wdt::add();
     for (;;) {
+        wdt::feed();
         display.update();
         vTaskDelay(pdMS_TO_TICKS(5));
     }
 }
 
 void App::buttonLoop() {
+    wdt::add();
     for (;;) {
+        wdt::feed();
         buttons.update();
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
 
 void App::systemLoop() {
+    wdt::add();
     for (;;) {
+        wdt::feed();
         buzzer.update();
         if (!m_bootRgbActive) rgb.update();   /* avoid double-driving the strip during boot fade */
 
