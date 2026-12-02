@@ -399,7 +399,7 @@ static void setEff(lv_obj_t *l, float num, float den) {
     }
     setTextIfChanged(l, b);
     lv_obj_set_style_text_color(l, active ? lv_color_white()
-                                         : lv_color_hex(0x64748B), 0);
+                                         : lv_color_hex(0x9B30FF), 0);
 }
 
 /* 2 decimals when >=1, 3 decimals below 1 (shows 0.000 in the low range) */

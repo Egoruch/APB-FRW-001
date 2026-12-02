@@ -189,14 +189,14 @@ lv_obj_t * home_create(void)
     ui_batWh = rvlbl(root, COL_WH, 27, 89, 92, "0.00", "Wh");
 
     vlbl(root, "C1", 16, 112);
-    ui_effC1 = vval(root, "99%", 17, 153, lv_color_white());
+    ui_effC1 = vval(root, "99%", 17, 150, lv_color_white());
     ui_c1V  = rvlbl(root, COL_V, 27, 112, 92, "0.000", "V");
     ui_c1A  = rvlbl(root, COL_A, 27, 128, 92, "0.000", "A");
     ui_c1W  = rvlbl(root, COL_W, 27, 144, 92, "0.000", "W");
     ui_c1Wh = rvlbl(root, COL_WH, 27, 161, 92, "0.00", "Wh");
 
     vlbl(root, "C2", 16, 184);
-    ui_effC2 = vval(root, "99%", 17, 225, lv_color_white());
+    ui_effC2 = vval(root, "99%", 17, 222, lv_color_white());
     ui_c2V  = rvlbl(root, COL_V, 27, 184, 92, "0.000", "V");
     ui_c2A  = rvlbl(root, COL_A, 27, 200, 92, "0.000", "A");
     ui_c2W  = rvlbl(root, COL_W, 27, 216, 92, "0.000", "W");
@@ -219,14 +219,14 @@ lv_obj_t * home_create(void)
     ui_rte   = rlbl(root, lv_color_hex(0x9B30FF), 145, 92, 92, "0.0h");
 
     vlbl(root, "A1", 140, 112);
-    ui_effA1 = vval(root, "99%", 140, 153, lv_color_white());
+    ui_effA1 = vval(root, "99%", 140, 150, lv_color_white());
     ui_a1V  = rvlbl(root, COL_V, 145, 112, 92, "0.000", "V");
     ui_a1A  = rvlbl(root, COL_A, 145, 128, 92, "0.000", "A");
     ui_a1W  = rvlbl(root, COL_W, 145, 144, 92, "0.000", "W");
     ui_a1Wh = rvlbl(root, COL_WH, 145, 161, 92, "0.00", "Wh");
 
     vlbl(root, "A2", 140, 184);
-    ui_effA2 = vval(root, "99%", 140, 225, lv_color_white());
+    ui_effA2 = vval(root, "99%", 140, 222, lv_color_white());
     ui_a2V  = rvlbl(root, COL_V, 145, 184, 92, "0.000", "V");
     ui_a2A  = rvlbl(root, COL_A, 145, 200, 92, "0.000", "A");
     ui_a2W  = rvlbl(root, COL_W, 145, 216, 92, "0.000", "W");
