@@ -94,6 +94,9 @@ private:
     lv_obj_t *m_s2c1V=nullptr, *m_s2c1A=nullptr, *m_s2c1W=nullptr, *m_s2c1Wh=nullptr;
     lv_obj_t *m_s2soc=nullptr, *m_s2fill=nullptr, *m_s2batWh=nullptr;
     lv_obj_t *m_s2lblA2=nullptr, *m_s2lblC1=nullptr;
+    lv_obj_t *m_s2protoTop=nullptr, *m_s2protoBot=nullptr;   /* protocol tags */
+    lv_obj_t *m_s2Fill = nullptr;                            /* screen2 battery fill */
+    lv_obj_t *m_s3Fill = nullptr;                            /* screen3 battery fill */
     lv_obj_t *m_batArrowBox = nullptr;  /* flowing charge/discharge arrows */
     lv_obj_t *m_batArrow = nullptr;     /* moving container */
     lv_obj_t *m_batArrowShaft[3] = {};
@@ -180,7 +183,7 @@ private:
     void updateScreen4();
     void updateLabels();               /* LVGL timer callback */
     static void timerCb(lv_timer_t *t);
-    static void paintBattery(float soc);
+    void paintBattery(float soc);   /* fill height/colour on screens 1-3 */
 };
 
 

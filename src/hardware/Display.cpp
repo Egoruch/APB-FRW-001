@@ -21,6 +21,7 @@ extern const lv_font_t font_osc_data;
 
 extern const lv_font_t font_osc_data;
 extern const lv_font_t font_tiny_data;
+extern const lv_font_t font_din_data;
 
 /* Small battery current arrows (right = charge, left = discharge). */
 static const lv_point_precise_t kArrowShaftR[] = {{0, 6}, {7, 6}};
@@ -355,6 +356,8 @@ int Display::screen() const {
 
 static void setTextIfChanged(lv_obj_t *l, const char *txt);
 
+static lv_obj_t *buildBatteryIcon(lv_obj_t *parent);
+
 static lv_obj_t *s2label(lv_obj_t *par, const char *txt, int x, int y, const lv_font_t *f, lv_color_t col) {
     lv_obj_t *l = lv_label_create(par);
     setTextIfChanged(l, txt);
@@ -422,16 +425,23 @@ void Display::buildScreen2() {
     lv_obj_set_style_bg_opa(m_screen2, 255, 0);
     lv_obj_set_scrollbar_mode(m_screen2, LV_SCROLLBAR_MODE_OFF);
 
-    /* top panel: battery SOC % (left) + Wh value (same size as battery %) + small Wh unit */
-    m_s2soc   = s2label(m_screen2, "100%", 8, 2, font_val, lv_color_hex(0x00d26a));
-    m_s2batWh = s2label(m_screen2, "0.000", 100, 2, font_val, lv_color_hex(0x00FFFF));
-    lv_obj_set_width(m_s2batWh, 110);
+    /* battery icon (same as home screen) + SOC % (left) + Wh value + unit */
+    m_s2Fill = buildBatteryIcon(m_screen2);
+    m_s2soc  = s2label(m_screen2, "100%", 30, 3, &font_din_data, lv_color_hex(0x00d26a));
+    m_s2batWh = s2label(m_screen2, "0.000", 124, 2, font_val, lv_color_hex(0x00FFFF));
+    lv_obj_set_width(m_s2batWh, 86);
     lv_obj_set_style_text_align(m_s2batWh, LV_TEXT_ALIGN_RIGHT, 0);
     s2label(m_screen2, "Wh", 214, 16, &lv_font_montserrat_14, lv_color_hex(0x00FFFF));
 
     /* block tags (same font as battery %), updated from the selected ports */
     m_s2lblA2 = s2label(m_screen2, kChannelName[m_s2Top], 4, 48, font_val, lv_color_hex(0x44AAFF));
     m_s2lblC1 = s2label(m_screen2, kChannelName[m_s2Bot], 4, 186, font_val, lv_color_hex(0x44AAFF));
+
+    /* protocol tags below the block tags (same style as the home screen) */
+    m_s2protoTop = s2label(m_screen2, "", 5, 80, &font_tiny_data, lv_color_hex(0x9B30FF));
+    m_s2protoBot = s2label(m_screen2, "", 5, 218, &font_tiny_data, lv_color_hex(0x9B30FF));
+    lv_obj_add_flag(m_s2protoTop, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(m_s2protoBot, LV_OBJ_FLAG_HIDDEN);
 
     /* 8 stacked value rows (A1 block then C2 block), right-aligned */
     m_s2a2V  = s2val(m_screen2, "--", 8, 42,  &font_osc_data, lv_color_hex(0xFFFF00));
@@ -464,6 +474,24 @@ void Display::updateScreen2() {
         (m_s2Sel == 1) ? lv_color_hex(0xFFA500) : lv_color_hex(0x44AAFF), 0);
     lv_obj_set_style_text_color(m_s2lblC1,
         (m_s2Sel == 2) ? lv_color_hex(0xFFA500) : lv_color_hex(0x44AAFF), 0);
+
+    /* protocol tags under the block tags (same cache as the home screen) */
+    const struct { PowerChannel ch; lv_obj_t *lbl; } pt[2] = {
+        { m_s2Top, m_s2protoTop }, { m_s2Bot, m_s2protoBot },
+    };
+    for (int i = 0; i < 2; i++) {
+        uint8_t idx = 3;
+        if (pt[i].ch == CH_C1) idx = 0; else if (pt[i].ch == CH_C2) idx = 1;
+        else if (pt[i].ch == CH_A1) idx = 2;
+        char pb[8];
+        a.portProtocol(idx, pb, sizeof(pb));
+        if (pb[0]) {
+            setTextIfChanged(pt[i].lbl, pb);
+            lv_obj_remove_flag(pt[i].lbl, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(pt[i].lbl, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
 
     const PowerMeasurement &top = a.monitor.get(m_s2Top);
     const PowerMeasurement &bot = a.monitor.get(m_s2Bot);
@@ -596,11 +624,12 @@ void Display::buildScreen3() {
     lv_obj_set_style_bg_opa(m_screen3, 255, 0);
     lv_obj_set_scrollbar_mode(m_screen3, LV_SCROLLBAR_MODE_OFF);
 
-    /* top panel: same as main screen (SOC + clock + date) */
+    /* top panel: same as main screen (battery icon + SOC + clock + date) */
+    m_s3Fill = buildBatteryIcon(m_screen3);
     m_s3SoC = lv_label_create(m_screen3);
     lv_label_set_text(m_s3SoC, "--%");
-    lv_obj_set_pos(m_s3SoC, 8, 2);
-    lv_obj_set_style_text_font(m_s3SoC, font_val, 0);
+    lv_obj_set_pos(m_s3SoC, 30, 3);
+    lv_obj_set_style_text_font(m_s3SoC, &font_din_data, 0);
     lv_obj_set_style_text_color(m_s3SoC, lv_color_hex(0x00d26a), 0);
     m_s3Clock = lv_label_create(m_screen3);
     lv_label_set_text(m_s3Clock, "--:--:--");
@@ -1024,14 +1053,54 @@ void Display::updateBluetooth() {
         lv_obj_set_style_bg_color(lv_obj_get_child(m_bt[0], i), col, 0);
 }
 
+/* Vertical battery icon, same geometry as the home screen: body (4,6,20x28)
+ * white border, nub (11,2,6x4), fill anchored at y=32 driven by paintBattery.
+ * Returns the fill object. */
+static lv_obj_t *buildBatteryIcon(lv_obj_t *parent) {
+    lv_obj_t *body = lv_obj_create(parent);
+    lv_obj_set_pos(body, 4, 6);
+    lv_obj_set_size(body, 20, 28);
+    lv_obj_set_style_radius(body, 3, 0);
+    lv_obj_set_style_border_width(body, 2, 0);
+    lv_obj_set_style_border_color(body, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(body, 0, 0);
+    lv_obj_remove_flag(body, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(body, LV_OBJ_FLAG_CLICKABLE);
+
+    lv_obj_t *nub = lv_obj_create(parent);
+    lv_obj_set_pos(nub, 11, 2);
+    lv_obj_set_size(nub, 6, 4);
+    lv_obj_set_style_radius(nub, 1, 0);
+    lv_obj_set_style_bg_color(nub, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(nub, 255, 0);
+    lv_obj_remove_flag(nub, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(nub, LV_OBJ_FLAG_CLICKABLE);
+
+    lv_obj_t *fill = lv_obj_create(parent);
+    lv_obj_set_pos(fill, 6, 32);
+    lv_obj_set_size(fill, 16, 0);
+    lv_obj_set_style_radius(fill, 1, 0);
+    lv_obj_set_style_bg_color(fill, lv_color_hex(0x00FF00), 0);
+    lv_obj_set_style_bg_opa(fill, 255, 0);
+    lv_obj_remove_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(fill, LV_OBJ_FLAG_CLICKABLE);
+    return fill;
+}
+
 void Display::paintBattery(float soc) {
-    if (!ui_batt_fill) return;
     int fh = (int)(24.0f * soc / 100.0f);   /* vertical battery, anchored at y=32 */
     if (fh < 0) fh = 0;
     if (fh > 24) fh = 24;
-    lv_obj_set_height(ui_batt_fill, fh);
-    lv_obj_set_y(ui_batt_fill, 32 - fh);
-    /* Fill colour is driven by updateBatteryEffects() (charge/discharge pulse). */
+    lv_color_t fc = soc > 50 ? lv_color_hex(0x00FF00)
+                   : soc > 25 ? lv_color_hex(0xFFFF00)
+                              : lv_color_hex(0xFF0000);
+    lv_obj_t *fills[3] = { ui_batt_fill, m_s2Fill, m_s3Fill };
+    for (int i = 0; i < 3; i++) {
+        if (!fills[i]) continue;
+        lv_obj_set_height(fills[i], fh);
+        lv_obj_set_y(fills[i], 32 - fh);
+        lv_obj_set_style_bg_color(fills[i], fc, 0);
+    }
 }
 
 void Display::updateBatteryEffects() {
