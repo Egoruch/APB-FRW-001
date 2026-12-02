@@ -1114,10 +1114,10 @@ void Display::buildPortRects() {
  * follows below the tag (153/225). */
 void Display::buildPortProtoLabels() {
     static const struct { int x, y; } kPos[4] = {
-        {5, 135},     /* C1 */
-        {5, 207},     /* C2 */
-        {125, 135},   /* A1 */
-        {125, 207},   /* A2 */
+        {5, 131},     /* C1 */
+        {5, 203},     /* C2 */
+        {125, 131},   /* A1 */
+        {125, 203},   /* A2 */
     };
     for (int i = 0; i < 4; i++) {
         lv_obj_t *l = lv_label_create(m_screen1);
