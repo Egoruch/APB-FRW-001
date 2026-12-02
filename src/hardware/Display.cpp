@@ -1108,16 +1108,16 @@ void Display::buildPortRects() {
     }
 }
 
-/* Small protocol tags (PD / QC / DCP / QC2 / QC3 / FCP / AFC / SFCP) at the
- * BOTTOM of each port section: Wh-row level + 4px, x at the value column
- * start. Purple, font_tiny (15px line). The rotated efficiency % in
- * home_gen.c is bottom-aligned to match (text ends at the tag's baseline). */
+/* Small protocol tags (PD / QC / DCP / QC2 / QC3 / FCP / AFC / SFCP) on the
+ * bottom side of each rotated section label (label ends ~y+130/202, tag
+ * +4px below), purple, font_tiny. The rotated efficiency % in home_gen.c
+ * follows below the tag (153/225). */
 void Display::buildPortProtoLabels() {
     static const struct { int x, y; } kPos[4] = {
-        {27, 169},    /* C1 */
-        {27, 241},    /* C2 */
-        {145, 169},   /* A1 */
-        {145, 241},   /* A2 */
+        {27, 139},    /* C1 */
+        {27, 211},    /* C2 */
+        {145, 139},   /* A1 */
+        {145, 211},   /* A2 */
     };
     for (int i = 0; i < 4; i++) {
         lv_obj_t *l = lv_label_create(m_screen1);
