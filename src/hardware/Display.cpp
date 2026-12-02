@@ -21,7 +21,7 @@ extern const lv_font_t font_osc_data;
 
 extern const lv_font_t font_osc_data;
 extern const lv_font_t font_tiny_data;
-extern const lv_font_t font_din_data;
+extern const lv_font_t font_val32_data;
 
 /* Small battery current arrows (right = charge, left = discharge). */
 static const lv_point_precise_t kArrowShaftR[] = {{0, 6}, {7, 6}};
@@ -427,7 +427,7 @@ void Display::buildScreen2() {
 
     /* battery icon (same as home screen) + SOC % (left) + Wh value + unit */
     m_s2Fill = buildBatteryIcon(m_screen2);
-    m_s2soc  = s2label(m_screen2, "100%", 30, 3, &font_din_data, lv_color_hex(0x00d26a));
+    m_s2soc  = s2label(m_screen2, "100%", 30, 3, &font_val32_data, lv_color_hex(0x00d26a));
     m_s2batWh = s2label(m_screen2, "0.000", 124, 2, font_val, lv_color_hex(0x00FFFF));
     lv_obj_set_width(m_s2batWh, 86);
     lv_obj_set_style_text_align(m_s2batWh, LV_TEXT_ALIGN_RIGHT, 0);
@@ -437,9 +437,9 @@ void Display::buildScreen2() {
     m_s2lblA2 = s2label(m_screen2, kChannelName[m_s2Top], 4, 48, font_val, lv_color_hex(0x44AAFF));
     m_s2lblC1 = s2label(m_screen2, kChannelName[m_s2Bot], 4, 186, font_val, lv_color_hex(0x44AAFF));
 
-    /* protocol tags below the block tags (same style as the home screen) */
-    m_s2protoTop = s2label(m_screen2, "", 5, 80, &font_tiny_data, lv_color_hex(0x9B30FF));
-    m_s2protoBot = s2label(m_screen2, "", 5, 218, &font_tiny_data, lv_color_hex(0x9B30FF));
+    /* protocol tags below the block tags, same size as the block tags */
+    m_s2protoTop = s2label(m_screen2, "", 5, 80, font_val, lv_color_hex(0x9B30FF));
+    m_s2protoBot = s2label(m_screen2, "", 5, 218, font_val, lv_color_hex(0x9B30FF));
     lv_obj_add_flag(m_s2protoTop, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(m_s2protoBot, LV_OBJ_FLAG_HIDDEN);
 
@@ -629,7 +629,7 @@ void Display::buildScreen3() {
     m_s3SoC = lv_label_create(m_screen3);
     lv_label_set_text(m_s3SoC, "--%");
     lv_obj_set_pos(m_s3SoC, 30, 3);
-    lv_obj_set_style_text_font(m_s3SoC, &font_din_data, 0);
+    lv_obj_set_style_text_font(m_s3SoC, &font_val32_data, 0);
     lv_obj_set_style_text_color(m_s3SoC, lv_color_hex(0x00d26a), 0);
     m_s3Clock = lv_label_create(m_screen3);
     lv_label_set_text(m_s3Clock, "--:--:--");
