@@ -1080,16 +1080,17 @@ void Display::updateBatteryEffects() {
 }
 
 /* Pulsing highlight rectangles, one per port section on the home screen.
- * Geometry wraps each port's full block: rotated section label, efficiency
- * value and the V/A/W/Wh rows (240x320 fixed grid). Borders sit in the few
- * clear pixels between sections so they never slice neighbouring text. */
+ * Rotated labels/efficiency values render LEFT of their pivot (LVGL 9 CW
+ * rotation, top-left pivot): left-column text spans x 0..17, right-column
+ * x 124..140. Rects therefore start off-screen on the left (no visible left
+ * border) and thread the 119..124 gap between the value columns. */
 void Display::buildPortRects() {
     /* C1/C2 left column, A1/A2 right column */
     static const struct { int x, y, w, h; } kRect[4] = {
-        {10, 109, 116, 71},   /* C1: 109..180 */
-        {10, 182, 116, 70},   /* C2: 182..252 */
-        {134, 109, 104, 71},  /* A1 */
-        {134, 182, 104, 70},  /* A2 */
+        {-4, 110, 127, 73},   /* C1: 110..183, x -4..123 */
+        {-4, 182, 127, 74},   /* C2: 182..256, x -4..123 */
+        {121, 110, 118, 73},  /* A1: 110..183, x 121..239 */
+        {121, 182, 118, 74},  /* A2: 182..256, x 121..239 */
     };
     for (int i = 0; i < 4; i++) {
         lv_obj_t *r = lv_obj_create(m_screen1);

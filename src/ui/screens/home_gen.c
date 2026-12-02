@@ -202,7 +202,9 @@ lv_obj_t * home_create(void)
     ui_c2W  = rvlbl(root, COL_W, 27, 216, 92, "0.000", "W");
     ui_c2Wh = rvlbl(root, COL_WH, 27, 233, 92, "0.00", "Wh");
 
-    vlbl(root, "ELOAD", 16, 252);
+    /* Rotated labels dropped 4px: the active-port highlight rect's bottom
+     * border runs at y=254..256 and must not cover the first glyph. */
+    vlbl(root, "ELOAD", 16, 256);
     ui_elR = rvlbl(root, lv_color_hex(0xFF69B4), 27, 252, 92, "--", "m");
     ui_elA = rvlbl(root, COL_A, 27, 268, 92, "0.00", "A");
     ui_elW = rvlbl(root, COL_W, 27, 284, 92, "0.00", "W");
@@ -230,7 +232,7 @@ lv_obj_t * home_create(void)
     ui_a2W  = rvlbl(root, COL_W, 145, 216, 92, "0.000", "W");
     ui_a2Wh = rvlbl(root, COL_WH, 145, 233, 92, "0.00", "Wh");
 
-    vlbl(root, "TEMP", 140, 252);
+    vlbl(root, "TEMP", 140, 256);
     ui_t1 = rvlbl(root, COL_T, 145, 252, 92, "0.00", "C");
     ui_t2 = rvlbl(root, COL_T, 145, 268, 92, "0.00", "C");
     ui_t3 = rvlbl(root, COL_T, 145, 284, 92, "0.00", "C");
