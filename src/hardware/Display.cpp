@@ -192,6 +192,8 @@ void Display::begin(App &app) {
     }
     lv_obj_add_flag(m_batArrowBox, LV_OBJ_FLAG_HIDDEN);
 
+    buildPortRects();
+
     lv_timer_create(&Display::timerCb, 200, this);   /* 5 Hz screen data refresh */
 
     m_ready = true;
@@ -1076,6 +1078,59 @@ void Display::updateBatteryEffects() {
     lv_obj_set_style_bg_color(ui_batt_fill, fc, 0);
 }
 
+/* Pulsing highlight rectangles, one per port section on the home screen.
+ * Geometry wraps each port's V/A/W/Wh block (plus the rotated label and
+ * efficiency value); 240x320 fixed grid. */
+void Display::buildPortRects() {
+    /* C1/C2 left column, A1/A2 right column */
+    static const struct { int x, y, w, h; } kRect[4] = {
+        {12, 109, 112, 74},   /* C1 */
+        {12, 185, 112, 70},   /* C2 */
+        {136, 109, 102, 74},  /* A1 */
+        {136, 185, 102, 70},  /* A2 */
+    };
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *r = lv_obj_create(m_screen1);
+        lv_obj_set_pos(r, kRect[i].x, kRect[i].y);
+        lv_obj_set_size(r, kRect[i].w, kRect[i].h);
+        lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(r, 2, 0);
+        lv_obj_set_style_border_color(r, lv_color_hex(0x22C55E), 0);
+        lv_obj_set_style_radius(r, 4, 0);
+        lv_obj_remove_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_remove_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_HIDDEN);
+        m_portRect[i] = r;
+    }
+}
+
+void Display::updatePortRects() {
+    if (!m_app) return;
+    App &a = *m_app;
+    const PowerMeasurement *pm[4] = {
+        &a.monitor.get(CH_C1), &a.monitor.get(CH_C2),
+        &a.monitor.get(CH_A1), &a.monitor.get(CH_A2),
+    };
+    /* Border breathes ~1.1 Hz while the port is active. Sign convention is
+     * uniform across the INAs: positive = into the device (charging, green),
+     * negative = out of the device (discharging, amber). */
+    uint32_t ms = millis();
+    float ph = (float)(ms % 900) / 900.0f;
+    lv_opa_t opa = (lv_opa_t)(80 + 175.0f * (0.5f - 0.5f * cosf(ph * 2.0f * 3.14159f)));
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *r = m_portRect[i];
+        if (!r) continue;
+        float cur = pm[i]->current;
+        if (fabsf(cur) <= 0.05f) {
+            lv_obj_add_flag(r, LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(r, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_border_color(r, lv_color_hex(cur > 0 ? 0x22C55E : 0xF59E0B), 0);
+        lv_obj_set_style_border_opa(r, opa, 0);
+    }
+}
+
 void Display::updateLabels() {
     if (!m_app) return;
     App &a = *m_app;
@@ -1153,6 +1208,8 @@ void Display::updateLabels() {
     SET_CH(CH_A1, ui_a1V, ui_a1A, ui_a1W, ui_a1Wh)
     SET_CH(CH_A2, ui_a2V, ui_a2A, ui_a2W, ui_a2Wh)
 #undef SET_CH
+
+    updatePortRects();   /* active-port highlight (charge/discharge) */
 
     /* line1: resistance (mOhm) */
     float er = a.eloadR();

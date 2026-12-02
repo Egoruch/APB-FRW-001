@@ -99,6 +99,11 @@ private:
     lv_obj_t *m_batArrowShaft[3] = {};
     lv_obj_t *m_batArrowHead[3] = {};
     void updateBatteryEffects();        /* arrow motion + battery icon state */
+    /* Active-port highlight: pulsing rectangle around a port's V/A/W/Wh
+     * block on the home screen while current flows (charge or discharge). */
+    lv_obj_t *m_portRect[4] = {nullptr, nullptr, nullptr, nullptr};
+    void buildPortRects();
+    void updatePortRects();
     PowerChannel m_s2Top = CH_A1;     /* screen2 top/bottom port selection */
     PowerChannel m_s2Bot = CH_C2;
     uint8_t m_s2Sel = 0;              /* 0 none, 1 top, 2 bottom */
