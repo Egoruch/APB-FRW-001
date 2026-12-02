@@ -493,13 +493,13 @@ void App::onButtonEvent(const char *event, uint8_t idx) {
         } else if (idx == 0) {          /* BUT1 OK (was BUT3): short beep */
             buzzer.beep(60);
         } else if (idx == 1) {          /* BUT2: short beep + screen backlight step */
-            static const uint8_t steps[] = {0, 1, 20, 30, 50, 80, 100};
+            static const uint8_t steps[] = {1, 20, 30, 50, 80, 100};
             static uint8_t si = 0;
             buzzer.on();
             vTaskDelay(pdMS_TO_TICKS(50));
             buzzer.off();
             display.setBrightness(steps[si]);
-            si = (uint8_t)((si + 1) % 7);
+            si = (uint8_t)((si + 1) % 6);
         } else if (idx == 2) {          /* BUT3 up (was BUT1): light +10 */
             uint8_t l = gLight + 10;
             if (l > 100) l = 100;

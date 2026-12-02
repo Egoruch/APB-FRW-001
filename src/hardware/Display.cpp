@@ -834,7 +834,7 @@ void Display::repeatTaskFn(void *p) {
 
 void Display::configCancel() {
     if (!m_cfgActive) return;
-    if (isDisp(m_cfgSel))        setBrightness(m_initBright);
+    if (isDisp(m_cfgSel))        setBrightness(m_initBright ? m_initBright : 1);
     else if (isLight(m_cfgSel) && m_app) m_app->setLight(m_initLight);
     else if (isEnergy(m_cfgSel)) m_cfgNum = m_initNum;
     else if (isOvp(m_cfgSel))    m_cfgNum = m_initNum;
@@ -848,7 +848,8 @@ void Display::configLeft() {
     if (!m_onScreen3) return;
     m_cfgDirty = true;
     if (m_cfgActive && isDisp(m_cfgSel)) {
-        uint8_t nb = m_bright == 0 ? 100 : (uint8_t)(m_bright - 10);
+        /* 1% is the floor: 0 is reserved for screen-off states */
+        uint8_t nb = m_bright <= 10 ? 1 : (uint8_t)(m_bright - 10);
         setBrightness(nb);
     } else if (m_cfgActive && isLight(m_cfgSel)) {
         uint8_t l = m_app ? m_app->light() : 0;
@@ -872,7 +873,7 @@ void Display::configRight() {
     if (!m_onScreen3) return;
     m_cfgDirty = true;
     if (m_cfgActive && isDisp(m_cfgSel)) {
-        uint8_t nb = m_bright == 100 ? 0 : (uint8_t)(m_bright + 10);
+        uint8_t nb = m_bright >= 100 ? 100 : (uint8_t)(m_bright + 10);
         setBrightness(nb);
     } else if (m_cfgActive && isLight(m_cfgSel)) {
         uint8_t l = m_app ? m_app->light() : 0;
