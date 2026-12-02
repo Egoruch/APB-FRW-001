@@ -428,10 +428,11 @@ void Display::buildScreen2() {
     /* battery icon (same as home screen) + SOC % (left) + Wh value + unit */
     m_s2Fill = buildBatteryIcon(m_screen2);
     m_s2soc  = s2label(m_screen2, "100%", 30, 3, &font_val32_data, lv_color_hex(0x00d26a));
-    m_s2batWh = s2label(m_screen2, "0.000", 124, 2, font_val, lv_color_hex(0x00FFFF));
-    lv_obj_set_width(m_s2batWh, 86);
+    m_s2batWh = s2label(m_screen2, "0.000", 116, 2, font_val, lv_color_hex(0x00FFFF));
+    lv_obj_set_width(m_s2batWh, 100);
+    lv_label_set_long_mode(m_s2batWh, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_align(m_s2batWh, LV_TEXT_ALIGN_RIGHT, 0);
-    s2label(m_screen2, "Wh", 214, 16, &lv_font_montserrat_14, lv_color_hex(0x00FFFF));
+    s2label(m_screen2, "Wh", 218, 16, &lv_font_montserrat_14, lv_color_hex(0x00FFFF));
 
     /* block tags (same font as battery %), updated from the selected ports */
     m_s2lblA2 = s2label(m_screen2, kChannelName[m_s2Top], 4, 48, font_val, lv_color_hex(0x44AAFF));
