@@ -1036,6 +1036,7 @@ void Display::paintBattery(float soc) {
 void Display::updateBatteryEffects() {
     if (!m_app) return;
     App &a = *m_app;
+    updatePortRects();   /* active-port highlight; smooth ~1 Hz pulse */
     float ic = a.batCurrentCharge();          /* positive = charging */
     bool charging = (ic > 0.02f);
     bool discharging = (ic < -0.02f);
@@ -1079,15 +1080,16 @@ void Display::updateBatteryEffects() {
 }
 
 /* Pulsing highlight rectangles, one per port section on the home screen.
- * Geometry wraps each port's V/A/W/Wh block (plus the rotated label and
- * efficiency value); 240x320 fixed grid. */
+ * Geometry wraps each port's full block: rotated section label, efficiency
+ * value and the V/A/W/Wh rows (240x320 fixed grid). Borders sit in the few
+ * clear pixels between sections so they never slice neighbouring text. */
 void Display::buildPortRects() {
     /* C1/C2 left column, A1/A2 right column */
     static const struct { int x, y, w, h; } kRect[4] = {
-        {12, 109, 112, 74},   /* C1 */
-        {12, 185, 112, 70},   /* C2 */
-        {136, 109, 102, 74},  /* A1 */
-        {136, 185, 102, 70},  /* A2 */
+        {10, 109, 116, 71},   /* C1: 109..180 */
+        {10, 182, 116, 70},   /* C2: 182..252 */
+        {134, 109, 104, 71},  /* A1 */
+        {134, 182, 104, 70},  /* A2 */
     };
     for (int i = 0; i < 4; i++) {
         lv_obj_t *r = lv_obj_create(m_screen1);
@@ -1111,24 +1113,41 @@ void Display::updatePortRects() {
         &a.monitor.get(CH_C1), &a.monitor.get(CH_C2),
         &a.monitor.get(CH_A1), &a.monitor.get(CH_A2),
     };
-    /* Border breathes ~1.1 Hz while the port is active. Sign convention is
-     * uniform across the INAs: positive = into the device (charging, green),
-     * negative = out of the device (discharging, amber). */
+    /* Border breathes ~1 Hz. Sign convention is uniform across the INAs:
+     * positive = into the device (charging, green), negative = out of the
+     * device (discharging, amber). Called every UI tick (~5 ms) so the
+     * opacity ramps smoothly instead of stepping at the 5 Hz label timer. */
     uint32_t ms = millis();
-    float ph = (float)(ms % 900) / 900.0f;
-    lv_opa_t opa = (lv_opa_t)(80 + 175.0f * (0.5f - 0.5f * cosf(ph * 2.0f * 3.14159f)));
+    float ph = (float)(ms % 1000) / 1000.0f;
+    lv_opa_t opa = (lv_opa_t)(140 + 115.0f * (0.5f - 0.5f * cosf(ph * 2.0f * 3.14159f)));
+    opa = (lv_opa_t)((opa / 8) * 8);   /* quantize: skip no-op style writes */
+    static lv_opa_t lastOpa = 0;
+    static uint32_t lastCol[4] = {};
+    static bool lastActive[4] = {};
     for (int i = 0; i < 4; i++) {
         lv_obj_t *r = m_portRect[i];
         if (!r) continue;
         float cur = pm[i]->current;
-        if (fabsf(cur) <= 0.05f) {
-            lv_obj_add_flag(r, LV_OBJ_FLAG_HIDDEN);
+        bool active = fabsf(cur) > 0.05f;
+        if (!active) {
+            if (lastActive[i]) {
+                lv_obj_add_flag(r, LV_OBJ_FLAG_HIDDEN);
+                lastActive[i] = false;
+            }
             continue;
         }
-        lv_obj_remove_flag(r, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_style_border_color(r, lv_color_hex(cur > 0 ? 0x22C55E : 0xF59E0B), 0);
-        lv_obj_set_style_border_opa(r, opa, 0);
+        uint32_t hex = (cur > 0) ? 0x22C55E : 0xF59E0B;
+        bool colChanged = lastCol[i] != hex;
+        if (!lastActive[i] || colChanged) {
+            lv_obj_remove_flag(r, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_style_border_color(r, lv_color_hex(hex), 0);
+            lastCol[i] = hex;
+            lastActive[i] = true;
+        }
+        if (opa != lastOpa || colChanged)
+            lv_obj_set_style_border_opa(r, opa, 0);
     }
+    lastOpa = opa;
 }
 
 void Display::updateLabels() {
@@ -1208,8 +1227,6 @@ void Display::updateLabels() {
     SET_CH(CH_A1, ui_a1V, ui_a1A, ui_a1W, ui_a1Wh)
     SET_CH(CH_A2, ui_a2V, ui_a2A, ui_a2W, ui_a2Wh)
 #undef SET_CH
-
-    updatePortRects();   /* active-port highlight (charge/discharge) */
 
     /* line1: resistance (mOhm) */
     float er = a.eloadR();
