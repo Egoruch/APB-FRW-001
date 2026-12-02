@@ -193,6 +193,7 @@ void Display::begin(App &app) {
     lv_obj_add_flag(m_batArrowBox, LV_OBJ_FLAG_HIDDEN);
 
     buildPortRects();
+    buildPortProtoLabels();
 
     lv_timer_create(&Display::timerCb, 200, this);   /* 5 Hz screen data refresh */
 
@@ -1107,6 +1108,45 @@ void Display::buildPortRects() {
     }
 }
 
+/* Small protocol tags (PD / QC / DCP / QC2 / QC3 / FCP / AFC / SFCP) at the
+ * left edge of each port's voltage row, next to the rotated section label.
+ * Positions match the home grid: voltage rows at y=112 (C1/A1) and y=184
+ * (C2/A2), value columns start at x=27 / x=145; font_tiny line is 15px. */
+void Display::buildPortProtoLabels() {
+    static const struct { int x, y; } kPos[4] = {
+        {27, 116},    /* C1 */
+        {27, 188},    /* C2 */
+        {145, 116},   /* A1 */
+        {145, 188},   /* A2 */
+    };
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *l = lv_label_create(m_screen1);
+        lv_label_set_text(l, "");
+        lv_obj_set_pos(l, kPos[i].x, kPos[i].y);
+        lv_obj_set_style_text_font(l, &font_tiny_data, 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(0x94A3B8), 0);
+        lv_obj_set_style_bg_opa(l, 0, 0);
+        lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+        m_protoLbl[i] = l;
+    }
+}
+
+void Display::updatePortProtocols() {
+    if (!m_app) return;
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *l = m_protoLbl[i];
+        if (!l) continue;
+        char b[8];
+        m_app->portProtocol((uint8_t)i, b, sizeof(b));
+        if (b[0]) {
+            setTextIfChanged(l, b);
+            lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
 void Display::updatePortRects() {
     if (!m_app) return;
     App &a = *m_app;
@@ -1228,6 +1268,8 @@ void Display::updateLabels() {
     SET_CH(CH_A1, ui_a1V, ui_a1A, ui_a1W, ui_a1Wh)
     SET_CH(CH_A2, ui_a2V, ui_a2A, ui_a2W, ui_a2Wh)
 #undef SET_CH
+
+    updatePortProtocols();   /* protocol tags (reads App cache, no I2C here) */
 
     /* line1: resistance (mOhm) */
     float er = a.eloadR();

@@ -104,6 +104,10 @@ private:
     lv_obj_t *m_portRect[4] = {nullptr, nullptr, nullptr, nullptr};
     void buildPortRects();
     void updatePortRects();
+    /* Port protocol tags (PD/QC/DCP/...) left of each voltage row */
+    lv_obj_t *m_protoLbl[4] = {nullptr, nullptr, nullptr, nullptr};
+    void buildPortProtoLabels();
+    void updatePortProtocols();
     PowerChannel m_s2Top = CH_A1;     /* screen2 top/bottom port selection */
     PowerChannel m_s2Bot = CH_C2;
     uint8_t m_s2Sel = 0;              /* 0 none, 1 top, 2 bottom */

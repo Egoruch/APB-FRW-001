@@ -56,6 +56,7 @@ void App::begin() {
     s_inst = this;
     m_lastActivityMs = millis();
     wdt::init(10000);   /* 10 s task watchdog, panic on timeout */
+    if (!m_protoMutex) m_protoMutex = xSemaphoreCreateMutex();
 
     i2cBusInit();
     Logger::instance().begin();
@@ -786,6 +787,73 @@ bool App::enableChargingIPs() {
     return any;
 }
 
+/* Fast-charge protocol tags for the home screen, polled by the monitor task.
+ * C ports report the input (sink) protocol, A ports the protocol their load
+ * negotiated (first active VOUT of the paired PMIC). Polls only while the
+ * port is electrically active; a failed session keeps the previous tag. */
+void App::pollPortProtocols() {
+    char buf[4][8];
+    bool valid[4] = {false, false, false, false};
+    memset(buf, 0, sizeof(buf));
+
+    /* C1/C2: sink protocol (only while a charger is present) */
+    const struct { uint8_t mux; PowerChannel pch; } cs[2] = { {0, CH_C1}, {1, CH_C2} };
+    for (int i = 0; i < 2; i++) {
+        const PowerMeasurement &pm = monitor.get(cs[i].pch);
+        if (pm.voltage <= 3.7f) { valid[i] = true; continue; }   /* idle: clear */
+        if (!ipman.begin(cs[i].mux)) continue;                   /* fail: keep old */
+        IP5356 &s = ipman.current();
+        if (s.isConnected()) {
+            if (s.isSinkFastCharge())      snprintf(buf[i], sizeof(buf[i]), s.isSinkPd() ? "PD" : "QC");
+            else if (s.isChargeEnabled() || s.isCharging()) snprintf(buf[i], sizeof(buf[i]), "DCP");
+            valid[i] = true;
+        }
+        ipman.end();
+    }
+
+    /* A1/A2: output protocol the load negotiated */
+    const struct { uint8_t mux; PowerChannel pch; } as[2] = { {0, CH_A1}, {1, CH_A2} };
+    for (int i = 0; i < 2; i++) {
+        const PowerMeasurement &pm = monitor.get(as[i].pch);
+        if (fabsf(pm.current) <= 0.05f) { valid[2 + i] = true; continue; }
+        if (!ipman.begin(as[i].mux)) continue;
+        IP5356 &s = ipman.current();
+        if (s.isConnected()) {
+            IP5356::Protocol p1 = s.getVout1Protocol();
+            IP5356::Protocol p2 = s.getVout2Protocol();
+            IP5356::Protocol p = (p1 != IP5356::Protocol::NONE && p1 != IP5356::Protocol::UNKNOWN) ? p1 : p2;
+            switch (p) {
+                case IP5356::Protocol::DCP:     snprintf(buf[2 + i], sizeof(buf[0]), "DCP"); break;
+                case IP5356::Protocol::QC_OK:   snprintf(buf[2 + i], sizeof(buf[0]), "QC"); break;
+                case IP5356::Protocol::QC2:     snprintf(buf[2 + i], sizeof(buf[0]), "QC2"); break;
+                case IP5356::Protocol::QC3:     snprintf(buf[2 + i], sizeof(buf[0]), "QC3"); break;
+                case IP5356::Protocol::FCP_SCP: snprintf(buf[2 + i], sizeof(buf[0]), "FCP"); break;
+                case IP5356::Protocol::AFC:     snprintf(buf[2 + i], sizeof(buf[0]), "AFC"); break;
+                case IP5356::Protocol::SFCP:    snprintf(buf[2 + i], sizeof(buf[0]), "SFCP"); break;
+                default: break;
+            }
+            valid[2 + i] = true;
+        }
+        ipman.end();
+    }
+
+    /* publish: valid entries overwrite; failed sessions keep the old tag */
+    if (m_protoMutex && xSemaphoreTake(m_protoMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+        for (int i = 0; i < 4; i++)
+            if (valid[i]) snprintf(m_proto[i], sizeof(m_proto[i]), "%s", buf[i]);
+        xSemaphoreGive(m_protoMutex);
+    }
+}
+
+void App::portProtocol(uint8_t idx, char *out, size_t n) {
+    if (!out || n == 0) return;
+    out[0] = 0;
+    if (idx >= 4) return;
+    if (!m_protoMutex || xSemaphoreTake(m_protoMutex, pdMS_TO_TICKS(20)) != pdTRUE) return;
+    snprintf(out, n, "%s", m_proto[idx]);
+    xSemaphoreGive(m_protoMutex);
+}
+
 void App::monitorLoop() {
     /* INA226 are inited in setup (like the verified simple firmware). Just a
      * lightweight fallback re-probe here if SYS wasn't found yet. */
@@ -813,8 +881,13 @@ void App::monitorLoop() {
                   (unsigned)(fram.storageValid() ? 1 : 0));
     if (!time.present()) time.begin(&fram);
     wdt::add();
+    static uint32_t lastProtoPoll = 0;
     for (;;) {
         wdt::feed();
+        if ((uint32_t)(millis() - lastProtoPoll) >= 3000UL) {
+            lastProtoPoll = millis();
+            pollPortProtocols();   /* port fast-charge protocol tags (I2C/mux) */
+        }
         monitor.sampleAll();
         energy.update();
         battery.update(-batCurrent());   /* coulomb counter: positive = charging */

@@ -85,6 +85,10 @@ public:
     float batVoltage();
     float batCurrent();
     float batPower();
+    /* Port fast-charge protocol tags (C1,C2,A1,A2), polled by the monitor
+     * task into a mutex-guarded cache; UI reads without touching the bus. */
+    void pollPortProtocols();
+    void portProtocol(uint8_t idx, char *out, size_t n);
     /* Presentation helpers: positive = charging, negative = discharging. */
     float batCurrentCharge() { return -batCurrent(); }
     float batPowerCharge()   { return -batPower(); }
@@ -178,6 +182,8 @@ private:
     bool enableChargingIPs();
     void loadOvpCutoff();
     void calibrateCapacityFromWh();
+    SemaphoreHandle_t m_protoMutex = nullptr;   /* guards m_proto */
+    char m_proto[4][8] = {};                    /* C1,C2,A1,A2 protocol tags */
     volatile void *m_melodyTask = nullptr;        /* running melody task handle */
     BuzzerNote *m_melodyPack = nullptr;           /* its heap note pack */
     volatile float m_eloadR = 0;                  /* last ELOAD resistance (mOhm) */
