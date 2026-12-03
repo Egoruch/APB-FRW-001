@@ -434,13 +434,21 @@ void Display::buildScreen2() {
     lv_obj_set_style_text_align(m_s2batWh, LV_TEXT_ALIGN_RIGHT, 0);
     s2label(m_screen2, "Wh", 212, 16, &lv_font_montserrat_14, lv_color_hex(0x00FFFF));
 
+    /* header divider between the top panel and the port blocks, same as the
+     * home screen (muted 1px line full width) */
+    static lv_point_precise_t s2hline[2] = {{0, 40}, {239, 40}};
+    lv_obj_t *s2div = lv_line_create(m_screen2);
+    lv_line_set_points(s2div, s2hline, 2);
+    lv_obj_set_style_line_color(s2div, lv_color_hex(0x94A3B8), 0);
+    lv_obj_set_style_line_width(s2div, 1, 0);
+
     /* block tags (same font as battery %), updated from the selected ports */
     m_s2lblA2 = s2label(m_screen2, kChannelName[m_s2Top], 4, 48, font_val, lv_color_hex(0x44AAFF));
     m_s2lblC1 = s2label(m_screen2, kChannelName[m_s2Bot], 4, 186, font_val, lv_color_hex(0x44AAFF));
 
     /* protocol tags below the block tags, same size as the block tags */
-    m_s2protoTop = s2label(m_screen2, "", 5, 80, font_val, lv_color_hex(0x22C55E));
-    m_s2protoBot = s2label(m_screen2, "", 5, 218, font_val, lv_color_hex(0x22C55E));
+    m_s2protoTop = s2label(m_screen2, "", 0, 80, font_val, lv_color_hex(0x22C55E));
+    m_s2protoBot = s2label(m_screen2, "", 0, 218, font_val, lv_color_hex(0x22C55E));
     lv_obj_add_flag(m_s2protoTop, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(m_s2protoBot, LV_OBJ_FLAG_HIDDEN);
 
