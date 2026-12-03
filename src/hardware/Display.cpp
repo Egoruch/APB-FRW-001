@@ -402,7 +402,7 @@ static void setEff(lv_obj_t *l, float num, float den) {
     }
     setTextIfChanged(l, b);
     lv_obj_set_style_text_color(l, active ? lv_color_white()
-                                         : lv_color_hex(0x9B30FF), 0);
+                                         : lv_color_hex(0x9C27B0), 0);
 }
 
 /* 2 decimals when >=1, 3 decimals below 1 (shows 0.000 in the low range) */
@@ -439,8 +439,8 @@ void Display::buildScreen2() {
     m_s2lblC1 = s2label(m_screen2, kChannelName[m_s2Bot], 4, 186, font_val, lv_color_hex(0x44AAFF));
 
     /* protocol tags below the block tags, same size as the block tags */
-    m_s2protoTop = s2label(m_screen2, "", 5, 80, font_val, lv_color_hex(0x9B30FF));
-    m_s2protoBot = s2label(m_screen2, "", 5, 218, font_val, lv_color_hex(0x9B30FF));
+    m_s2protoTop = s2label(m_screen2, "", 5, 80, font_val, lv_color_hex(0x9C27B0));
+    m_s2protoBot = s2label(m_screen2, "", 5, 218, font_val, lv_color_hex(0x9C27B0));
     lv_obj_add_flag(m_s2protoTop, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(m_s2protoBot, LV_OBJ_FLAG_HIDDEN);
 
@@ -1194,7 +1194,7 @@ void Display::buildPortProtoLabels() {
         lv_label_set_text(l, "");
         lv_obj_set_pos(l, kPos[i].x, kPos[i].y);
         lv_obj_set_style_text_font(l, &font_tiny_data, 0);
-        lv_obj_set_style_text_color(l, lv_color_hex(0x9B30FF), 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(0x9C27B0), 0);
         lv_obj_set_style_bg_opa(l, 0, 0);
         lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
         m_protoLbl[i] = l;
