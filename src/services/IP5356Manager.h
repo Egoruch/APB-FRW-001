@@ -50,6 +50,7 @@ private:
     I2CMux  &m_mux;
     uint8_t  m_ch;
     bool     m_held;
+    bool     m_probeOk = false;      /* chip ACKed during this session */
     SemaphoreHandle_t m_sess = nullptr;   /* one task owns a begin/end session */
     TaskHandle_t      m_owner = nullptr;
     IP5356   m_ip{ADDR_IP5356_CTL, ADDR_IP5356};   /* control bank 0x74, data bank 0x75 */

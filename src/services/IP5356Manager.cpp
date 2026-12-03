@@ -4,6 +4,15 @@
 #include "config/config.h"
 #include <Wire.h>
 
+/* Re-init the i2c-ng driver after it wedged (ESP_ERR_INVALID_STATE) - which
+ * happens when a probe NACKs on an empty/sleeping mux channel. Must run under
+ * the bus lock. */
+static void recoverWire() {
+    Wire.end();
+    delay(5);
+    Wire.begin(PIN_I2C1_SDA, PIN_I2C1_SCL, I2C_BUS_SPEED);
+}
+
 IP5356Manager::IP5356Manager(I2CMux &mux)
     : m_mux(mux), m_ch(0), m_held(false) {
     m_present[0] = m_present[1] = false;
@@ -90,9 +99,7 @@ bool IP5356Manager::begin(uint8_t ch) {
          * controller (ESP_ERR_INVALID_STATE). Re-init Wire once to clear the
          * bad driver state, then retry. */
         Serial.println("[ipm] i2c wedge - recovering");
-        Wire.end();
-        delay(5);
-        Wire.begin(PIN_I2C1_SDA, PIN_I2C1_SCL, I2C_BUS_SPEED);
+        recoverWire();
         if (!m_mux.setMaskLocked((uint8_t)(1 << (ch & 1)))) {
             i2cBusUnlock();
             xSemaphoreGive(m_sess);
@@ -102,6 +109,14 @@ bool IP5356Manager::begin(uint8_t ch) {
     m_ch  = ch & 1;
     m_held = true;
     m_owner = xTaskGetCurrentTaskHandle();
+    /* Probe the chip now: an absent chip wedges i2c-ng on the NACK, so clear
+     * it immediately while we still own the bus - the caller's own
+     * isConnected() re-probe wedges again, and end() re-clears it. */
+    m_probeOk = m_ip.isConnected();
+    if (!m_probeOk) {
+        m_present[m_ch] = false;
+        recoverWire();
+    }
     return true;
 }
 
@@ -109,14 +124,17 @@ void IP5356Manager::end() {
     if (!m_held) return;
     /* Only the task that opened the session may close it / release the bus. */
     if (m_owner != xTaskGetCurrentTaskHandle()) return;
+    /* A session on an absent chip leaves the driver wedged (the caller's
+     * probe NACKed). Re-init once so the OTHER tasks (INA, FRAM, temps) see a
+     * healthy bus - without this a failed probe corrupts every sensor read
+     * until the next lazy recovery (spurious OVP voltages, lost settings). */
+    if (!m_probeOk) recoverWire();
     /* deselect all mux channels so an empty/stub channel is never left selected */
     m_mux.setMaskLocked(0);
-    /* NOTE: we deliberately do NOT re-init Wire here - doing so on every
-     * transaction stalls the UI task (frame drops / high CPU). A wedge is
-     * recovered lazily in begin() only when an actual mux write fails. */
     i2cBusUnlock();
     m_held = false;
     m_owner = nullptr;
+    m_probeOk = false;
     xSemaphoreGive(m_sess);
 }
 

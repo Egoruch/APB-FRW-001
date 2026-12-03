@@ -756,9 +756,11 @@ bool App::enableChargingIPs() {
 
     /* Never re-enable a charger on a pack that is already at/above the
      * cutoff: after a reboot the OVP latch is cleared, and the PMIC defaults
-     * to charging, so an unconditional enable would briefly overcharge. */
+     * to charging, so an unconditional enable would briefly overcharge.
+     * (Implausible sensor readings fall through to normal enable - the IP5356
+     * hardware OVP covers the gap.) */
     float vbat = batVoltage();
-    if (vbat >= m_ovpCutoffV) {
+    if (vbat > 2.3f && vbat < 5.0f && vbat >= m_ovpCutoffV) {
         Serial.printf("[batt] charger at %.2f V >= cutoff %.2f V -> charging kept OFF\n",
                       vbat, m_ovpCutoffV);
         if (!m_chargeOvpLatched) {
@@ -1091,7 +1093,13 @@ void App::monitorLoop() {
             uint32_t now = millis();
             SerialOutput out;
 
-            if (!chargerPresent) {
+            /* A wedged i2c-ng bus can make the SYS INA report impossible
+             * voltages (e.g. 20 V). Never trip or clear OVP from an
+             * implausible sample - hold the last state, reset the debounce. */
+            const bool vbatPlausible = (vbat > 2.3f) && (vbat < 5.0f);
+            if (!vbatPlausible) {
+                m_ovpSince = 0;
+            } else if (!chargerPresent) {
                 if (!m_chargerAbsentSince) m_chargerAbsentSince = now;
                 if (m_chargeOvpLatched &&
                     (uint32_t)(now - m_chargerAbsentSince) >= BATTERY_OVP_CLEAR_MS) {

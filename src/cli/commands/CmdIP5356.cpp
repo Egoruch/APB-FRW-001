@@ -1,6 +1,9 @@
 #include "cli/commands.h"
 #include "app/App.h"
 #include "services/IP5356Manager.h"
+#include "config/pins.h"
+#include "config/config.h"
+#include <Wire.h>
 
 /* parses "1"/"2" (or 0/1) into an internal mux channel index (0=IP1,1=IP2) */
 static bool chipIdx(const String &s, uint8_t &ch) {
@@ -268,6 +271,29 @@ static void cmdIP(Output &out, const std::vector<String> &a) {
     String sub = a[2]; sub.toLowerCase();
     if (!ip.begin(ch)) { out.println("ERROR no IP5356 on this channel"); return; }
     IP5356 &s = ip.current();
+
+    if (sub == "scan") {
+        /* Full-range probe of this mux branch, bypassing the presence gate.
+         * A NACK on an empty/sleeping branch wedges the C6 i2c-ng driver, so
+         * re-init Wire after every miss to keep both the scan and the sensor
+         * bus healthy. */
+        out.printf("scanning mux channel %u (IP5356 %u)...\r\n", ch, ch + 1);
+        int found = 0;
+        for (uint8_t addr = 1; addr < 127; addr++) {
+            Wire.beginTransmission(addr);
+            uint8_t rc = Wire.endTransmission();
+            if (rc == 0) { out.printf("  0x%02X  <present>\r\n", addr); found++; }
+            else {
+                Wire.end(); delay(5);
+                Wire.begin(PIN_I2C1_SDA, PIN_I2C1_SCL, I2C_BUS_SPEED);
+            }
+        }
+        out.printf("== %d device(s) on channel %u ==\r\n", found, ch);
+        ip.end();
+        out.println("OK");
+        return;
+    }
+
     if (!s.isConnected()) {
         ip.end();
         out.printf("ERROR IP5356 %u not present on this channel\r\n", ch + 1);
@@ -521,7 +547,7 @@ static void cmdIP(Output &out, const std::vector<String> &a) {
     }
     else { done = false; }
 
-    if (!done) out.println("usage: ip <1|2> <vout1|vout2|vbus|ccmode|cstatus|minload|isyslow|powlow|llo|protocol|ntc|charge|boost|outputs on|off|addr|sleep|adc|status|reg|ctlreg|sweep|sys|chg|port|pd|prot|cap|mfp|stat2>");
+    if (!done) out.println("usage: ip <1|2> <vout1|vout2|vbus|ccmode|cstatus|minload|isyslow|powlow|llo|protocol|ntc|charge|boost|outputs on|off|addr|sleep|adc|status|scan|reg|ctlreg|sweep|sys|chg|port|pd|prot|cap|mfp|stat2>");
     ip.end();
     if (done) out.println("OK");
 }
