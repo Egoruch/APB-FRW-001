@@ -152,8 +152,8 @@ lv_obj_t * home_create(void)
     /* SOC % (big) to the left of the clock, using the freed space */
     ui_soc  = lv_label_create(root);
     lv_label_set_text(ui_soc, "76%");
-    lv_obj_set_pos(ui_soc, 30, 2);
-    lv_obj_set_style_text_font(ui_soc, &font_val32_data, 0);
+    lv_obj_set_pos(ui_soc, 30, 6);
+    lv_obj_set_style_text_font(ui_soc, font_val, 0);
     lv_obj_set_style_text_color(ui_soc, ACCENT, 0);
     lv_obj_set_style_bg_opa(ui_soc, 0, 0);
 

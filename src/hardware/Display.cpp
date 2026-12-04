@@ -20,6 +20,7 @@ extern const lv_font_t font_osc_data;
 #include "esp_lcd_panel_vendor.h"
 
 extern const lv_font_t font_osc_data;
+extern const lv_font_t font_osc30_data;
 extern const lv_font_t font_tiny_data;
 extern const lv_font_t font_val32_data;
 
@@ -374,11 +375,37 @@ static void setTextIfChanged(lv_obj_t *l, const char *txt) {
     lv_label_set_text(l, txt);
 }
 
-static lv_obj_t *s2val(lv_obj_t *par, const char *txt, int x, int y, const lv_font_t *f, lv_color_t col) {
-    lv_obj_t *l = s2label(par, txt, x, y, f, col);
-    lv_obj_set_width(l, 224);
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
-    return l;
+/* Right-aligned [number][unit] row: the number keeps the big osc font, the
+ * unit letter uses the smaller osc cut (same typeface). Returns the number
+ * label for firmware updates. */
+static lv_obj_t *s2row(lv_obj_t *par, lv_color_t col, int x, int y, const char *unit) {
+    lv_obj_t *row = lv_obj_create(par);
+    lv_obj_set_pos(row, x, y);
+    lv_obj_set_size(row, 224, 43);
+    lv_obj_set_style_pad_all(row, 0, 0);
+    lv_obj_set_style_pad_column(row, 2, 0);
+    lv_obj_set_style_bg_opa(row, 0, 0);
+    lv_obj_set_style_border_width(row, 0, 0);
+    lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_layout(row, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END);
+
+    lv_obj_t *v = lv_label_create(row);
+    lv_label_set_text(v, "--");
+    lv_obj_set_style_text_font(v, &font_osc_data, 0);
+    lv_obj_set_style_text_color(v, col, 0);
+    lv_obj_set_style_bg_opa(v, 0, 0);
+
+    lv_obj_t *u = lv_label_create(row);
+    lv_label_set_text(u, unit);
+    lv_obj_set_style_text_font(u, &font_osc30_data, 0);
+    lv_obj_set_style_text_color(u, col, 0);
+    lv_obj_set_style_bg_opa(u, 0, 0);
+    lv_obj_set_style_translate_y(u, 3, 0);   /* match the unit to the number's baseline */
+    return v;
 }
 
 static void setEff(lv_obj_t *l, float num, float den) {
@@ -401,8 +428,9 @@ static void setEff(lv_obj_t *l, float num, float den) {
         }
     }
     setTextIfChanged(l, b);
+    /* light light grey when the port is idle, white when active */
     lv_obj_set_style_text_color(l, active ? lv_color_white()
-                                         : lv_color_hex(0x22C55E), 0);
+                                         : lv_color_hex(0xD1D5DB), 0);
 }
 
 /* 2 decimals when >=1, 3 decimals below 1 (shows 0.000 in the low range) */
@@ -427,7 +455,7 @@ void Display::buildScreen2() {
 
     /* battery icon (same as home screen) + SOC % (left) + Wh value + unit */
     m_s2Fill = buildBatteryIcon(m_screen2);
-    m_s2soc  = s2label(m_screen2, "100%", 30, 3, &font_val32_data, lv_color_hex(0x00d26a));
+    m_s2soc  = s2label(m_screen2, "100%", 30, 3, font_val, lv_color_hex(0x00d26a));
     m_s2batWh = s2label(m_screen2, "0.000", 110, 2, font_val, lv_color_hex(0x00FFFF));
     lv_obj_set_width(m_s2batWh, 100);
     lv_label_set_long_mode(m_s2batWh, LV_LABEL_LONG_CLIP);
@@ -447,21 +475,29 @@ void Display::buildScreen2() {
     m_s2lblC1 = s2label(m_screen2, kChannelName[m_s2Bot], 4, 186, font_val, lv_color_hex(0x44AAFF));
 
     /* protocol tags below the block tags, same size as the block tags */
-    m_s2protoTop = s2label(m_screen2, "", 0, 80, font_val, lv_color_hex(0x22C55E));
-    m_s2protoBot = s2label(m_screen2, "", 0, 218, font_val, lv_color_hex(0x22C55E));
+    m_s2protoTop = s2label(m_screen2, "", 3, 80, font_val, lv_color_hex(0x22C55E));
+    m_s2protoBot = s2label(m_screen2, "", 3, 218, font_val, lv_color_hex(0x22C55E));
     lv_obj_add_flag(m_s2protoTop, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(m_s2protoBot, LV_OBJ_FLAG_HIDDEN);
 
-    /* 8 stacked value rows (A1 block then C2 block), right-aligned */
-    m_s2a2V  = s2val(m_screen2, "--", 8, 42,  &font_osc_data, lv_color_hex(0xFFFF00));
-    m_s2a2A  = s2val(m_screen2, "--", 8, 74,  &font_osc_data, lv_color_hex(0x00FF00));
-    m_s2a2W  = s2val(m_screen2, "--", 8, 106, &font_osc_data, lv_color_hex(0xFFA500));
-    m_s2a2Wh = s2val(m_screen2, "--", 8, 138, &font_osc_data, lv_color_hex(0x00FFFF));
+    /* 8 stacked value rows (A1 block then C2 block): big osc number + small
+     * osc unit, right-aligned as one group */
+    m_s2a2V  = s2row(m_screen2, lv_color_hex(0xFFFF00), 8, 42,  "V");
+    m_s2a2A  = s2row(m_screen2, lv_color_hex(0x00FF00), 8, 74,  "A");
+    m_s2a2W  = s2row(m_screen2, lv_color_hex(0xFFA500), 8, 106, "W");
+    m_s2a2Wh = s2row(m_screen2, lv_color_hex(0x00FFFF), 8, 138, "Wh");
 
-    m_s2c1V  = s2val(m_screen2, "--", 8, 184, &font_osc_data, lv_color_hex(0xFFFF00));
-    m_s2c1A  = s2val(m_screen2, "--", 8, 216, &font_osc_data, lv_color_hex(0x00FF00));
-    m_s2c1W  = s2val(m_screen2, "--", 8, 248, &font_osc_data, lv_color_hex(0xFFA500));
-    m_s2c1Wh = s2val(m_screen2, "--", 8, 280, &font_osc_data, lv_color_hex(0x00FFFF));
+    m_s2c1V  = s2row(m_screen2, lv_color_hex(0xFFFF00), 8, 184, "V");
+    m_s2c1A  = s2row(m_screen2, lv_color_hex(0x00FF00), 8, 216, "A");
+    m_s2c1W  = s2row(m_screen2, lv_color_hex(0xFFA500), 8, 248, "W");
+    m_s2c1Wh = s2row(m_screen2, lv_color_hex(0x00FFFF), 8, 280, "Wh");
+
+    /* divider between the two port blocks, same muted line as the header */
+    static lv_point_precise_t s2midline[2] = {{0, 177}, {239, 177}};
+    lv_obj_t *s2mid = lv_line_create(m_screen2);
+    lv_line_set_points(s2mid, s2midline, 2);
+    lv_obj_set_style_line_color(s2mid, lv_color_hex(0x94A3B8), 0);
+    lv_obj_set_style_line_width(s2mid, 1, 0);
 }
 
 void Display::updateScreen2() {
@@ -504,14 +540,15 @@ void Display::updateScreen2() {
 
     const PowerMeasurement &top = a.monitor.get(m_s2Top);
     const PowerMeasurement &bot = a.monitor.get(m_s2Bot);
-    snprintf(b, sizeof(b), "%.3f V",  top.voltage); setTextIfChanged(m_s2a2V,  b);
-    snprintf(b, sizeof(b), "%.3f A",  top.current); setTextIfChanged(m_s2a2A,  b);
-    snprintf(b, sizeof(b), "%.3f W",  top.power);   setTextIfChanged(m_s2a2W,  b);
-    snprintf(b, sizeof(b), "%.3f Wh", a.energyWh(m_s2Top)); setTextIfChanged(m_s2a2Wh, b);
-    snprintf(b, sizeof(b), "%.3f V",  bot.voltage); setTextIfChanged(m_s2c1V,  b);
-    snprintf(b, sizeof(b), "%.3f A",  bot.current); setTextIfChanged(m_s2c1A,  b);
-    snprintf(b, sizeof(b), "%.3f W",  bot.power);   setTextIfChanged(m_s2c1W,  b);
-    snprintf(b, sizeof(b), "%.3f Wh", a.energyWh(m_s2Bot)); setTextIfChanged(m_s2c1Wh, b);
+    /* numbers only: the V/A/W/Wh unit is a separate (smaller) label */
+    snprintf(b, sizeof(b), "%.3f",  top.voltage); setTextIfChanged(m_s2a2V,  b);
+    snprintf(b, sizeof(b), "%.3f",  top.current); setTextIfChanged(m_s2a2A,  b);
+    snprintf(b, sizeof(b), "%.3f",  top.power);   setTextIfChanged(m_s2a2W,  b);
+    snprintf(b, sizeof(b), "%.3f",  a.energyWh(m_s2Top)); setTextIfChanged(m_s2a2Wh, b);
+    snprintf(b, sizeof(b), "%.3f",  bot.voltage); setTextIfChanged(m_s2c1V,  b);
+    snprintf(b, sizeof(b), "%.3f",  bot.current); setTextIfChanged(m_s2c1A,  b);
+    snprintf(b, sizeof(b), "%.3f",  bot.power);   setTextIfChanged(m_s2c1W,  b);
+    snprintf(b, sizeof(b), "%.3f",  a.energyWh(m_s2Bot)); setTextIfChanged(m_s2c1Wh, b);
 }
 
 void Display::saveUiPrefs() {
@@ -655,10 +692,18 @@ void Display::buildScreen3() {
     lv_obj_set_style_text_font(m_s3Date, font_lbl, 0);
     lv_obj_set_style_text_color(m_s3Date, lv_color_hex(0x94a3b8), 0);
 
+    /* header divider between the top panel and the menu, same as the other
+     * screens (muted 1px line full width) */
+    static lv_point_precise_t s3hline[2] = {{0, 42}, {239, 42}};
+    lv_obj_t *s3div = lv_line_create(m_screen3);
+    lv_line_set_points(s3div, s3hline, 2);
+    lv_obj_set_style_line_color(s3div, lv_color_hex(0x94A3B8), 0);
+    lv_obj_set_style_line_width(s3div, 1, 0);
+
     /* top half: scrollable menu (below the header) */
     lv_obj_t *mc = lv_obj_create(m_screen3);
-    lv_obj_set_pos(mc, 0, 30);
-    lv_obj_set_size(mc, 240, 137);
+    lv_obj_set_pos(mc, 0, 46);
+    lv_obj_set_size(mc, 240, 121);
     lv_obj_set_style_bg_opa(mc, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(mc, 1, 0);
     lv_obj_set_style_border_side(mc, LV_BORDER_SIDE_BOTTOM, 0);
@@ -680,7 +725,7 @@ void Display::buildScreen3() {
     for (int i = 0; i < 6; i++) {
         lv_obj_t *l = lv_label_create(m_screen3);
         lv_label_set_text(l, sub[i]);
-        lv_obj_set_pos(l, 140, 36 + i * 16);
+        lv_obj_set_pos(l, 140, 52 + i * 16);
         lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
         lv_obj_set_style_text_color(l, lv_color_hex(0x94A3B8), 0);
         lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
