@@ -88,8 +88,10 @@ static lv_obj_t * rvlbl(lv_obj_t * par, lv_color_t col, int x, int y,
     return v;
 }
 
-/* Rotated (90 deg) section label */
-static void vlbl(lv_obj_t * par, const char * txt, int x, int y)
+/* Rotated section label. angle is LVGL units (900 = +90°, 2700 = -90°).
+ * The label rotates about its top-left corner, so for -90° the caller anchors
+ * at the box's bottom-left (x at the margin, y = top + text width). */
+static void vlbl(lv_obj_t * par, const char * txt, int x, int y, int angle)
 {
     lv_obj_t * l = lv_label_create(par);
     lv_label_set_text(l, txt);
@@ -97,7 +99,7 @@ static void vlbl(lv_obj_t * par, const char * txt, int x, int y)
     lv_obj_set_style_text_font(l, &font_lbl18_data, 0);
     lv_obj_set_style_text_color(l, MUTED, 0);
     lv_obj_set_style_bg_opa(l, 0, 0);
-    lv_obj_set_style_transform_angle(l, 900, 0);
+    lv_obj_set_style_transform_angle(l, angle, 0);
     lv_obj_set_style_transform_pivot_x(l, 0, 0);
     lv_obj_set_style_transform_pivot_y(l, 0, 0);
 }
@@ -183,20 +185,20 @@ lv_obj_t * home_create(void)
     lv_obj_set_style_line_width(divider, 1, 0);
 
     /* ---- Left column: section x=16, right-aligned values x=24 ---- */
-    vlbl(root, "BAT", 16, 40);
+    vlbl(root, "BAT", 16, 40, 900);
     ui_batV  = rvlbl(root, COL_V, 27, 40, 92, "0.000", "V");
     ui_batA  = rvlbl(root, COL_A, 27, 56, 92, "0.000", "A");
     ui_batW  = rvlbl(root, COL_W, 27, 72, 92, "0.000", "W");
     ui_batWh = rvlbl(root, COL_WH, 27, 89, 92, "0.00", "Wh");
 
-    vlbl(root, "C1", 16, 112);
+    vlbl(root, "C1", 16, 112, 900);
     ui_effC1 = vval(root, "99%", 17, 150, lv_color_white());
     ui_c1V  = rvlbl(root, COL_V, 27, 112, 92, "0.000", "V");
     ui_c1A  = rvlbl(root, COL_A, 27, 128, 92, "0.000", "A");
     ui_c1W  = rvlbl(root, COL_W, 27, 144, 92, "0.000", "W");
     ui_c1Wh = rvlbl(root, COL_WH, 27, 161, 92, "0.00", "Wh");
 
-    vlbl(root, "C2", 16, 184);
+    vlbl(root, "C2", 16, 184, 900);
     ui_effC2 = vval(root, "99%", 17, 222, lv_color_white());
     ui_c2V  = rvlbl(root, COL_V, 27, 184, 92, "0.000", "V");
     ui_c2A  = rvlbl(root, COL_A, 27, 200, 92, "0.000", "A");
@@ -205,35 +207,35 @@ lv_obj_t * home_create(void)
 
     /* Rotated labels dropped 4px: the active-port highlight rect's bottom
      * border runs at y=254..256 and must not cover the first glyph. */
-    vlbl(root, "ELOAD", 16, 256);
+    vlbl(root, "ELOAD", 16, 256, 900);
     ui_elR = rvlbl(root, lv_color_hex(0xFF69B4), 27, 252, 92, "--", "m");
     ui_elA = rvlbl(root, COL_A, 27, 268, 92, "0.00", "A");
     ui_elW = rvlbl(root, COL_W, 27, 284, 92, "0.00", "W");
     ui_elT = rvlbl(root, COL_T, 27, 300, 92, "0.0", "C");
 
     /* ---- Right column: section x=142, right-aligned values to screen edge ---- */
-    vlbl(root, "SYS", 140, 40);
+    vlbl(root, "SYS", 140, 40, 900);
     ui_sysA  = rvlbl(root, COL_A, 145, 40, 92, "0.000", "A");
     ui_sysW  = rvlbl(root, COL_W, 145, 56, 92, "0.000", "W");
     ui_light = rvlbl(root, lv_color_white(), 145, 72, 60, "0", "%");
     ui_wake  = rlbl(root, lv_color_white(), 205, 74, 30, "S");
     ui_rte   = rlbl(root, lv_color_hex(0x9B30FF), 145, 92, 92, "0.0h");
 
-    vlbl(root, "A1", 140, 112);
+    vlbl(root, "A1", 140, 112, 900);
     ui_effA1 = vval(root, "99%", 140, 150, lv_color_white());
     ui_a1V  = rvlbl(root, COL_V, 145, 112, 92, "0.000", "V");
     ui_a1A  = rvlbl(root, COL_A, 145, 128, 92, "0.000", "A");
     ui_a1W  = rvlbl(root, COL_W, 145, 144, 92, "0.000", "W");
     ui_a1Wh = rvlbl(root, COL_WH, 145, 161, 92, "0.00", "Wh");
 
-    vlbl(root, "A2", 140, 184);
+    vlbl(root, "A2", 140, 184, 900);
     ui_effA2 = vval(root, "99%", 140, 222, lv_color_white());
     ui_a2V  = rvlbl(root, COL_V, 145, 184, 92, "0.000", "V");
     ui_a2A  = rvlbl(root, COL_A, 145, 200, 92, "0.000", "A");
     ui_a2W  = rvlbl(root, COL_W, 145, 216, 92, "0.000", "W");
     ui_a2Wh = rvlbl(root, COL_WH, 145, 233, 92, "0.00", "Wh");
 
-    vlbl(root, "TEMP", 140, 256);
+    vlbl(root, "TEMP", 140, 256, 900);
     ui_t1 = rvlbl(root, COL_T, 145, 252, 92, "0.00", "C");
     ui_t2 = rvlbl(root, COL_T, 145, 268, 92, "0.00", "C");
     ui_t3 = rvlbl(root, COL_T, 145, 284, 92, "0.00", "C");
