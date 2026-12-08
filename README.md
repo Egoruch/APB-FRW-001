@@ -11,6 +11,9 @@ CLI, LVGL dashboard, power monitoring, battery/energy management, IP5356
 control through the I2C mux, FRAM persistence, RGB/buzzer feedback, buttons,
 BLE UART, activity timeout, and deep/light sleep support.
 
+## 🟦 OSHWLAB Project
+[▶ Advanced Power Bank (APB) | ESP32-C6 + IP5356 + IPS 2.8](https://oshwlab.com/radiolych/project_lhgyucbx)
+
 ## 🥃 3D View
 
 <p align="right">
