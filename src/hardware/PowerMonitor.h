@@ -17,8 +17,14 @@ public:
     /* Sample all rails into m_meas[]. Caller should hold the I2C mutex. */
     void sampleAll();
 
-    /* Sample a single channel. */
-    void sampleChannel(PowerChannel ch);
+    /* Sample a single channel. Returns false when the I2C read failed (the
+     * previous sample is kept instead of publishing a fake 0). */
+    bool sampleChannel(PowerChannel ch);
+
+    /* Consecutive sampleAll() passes where every present INA226 failed to
+     * read (I2C error). Used by the monitor loop to trigger bus recovery. */
+    uint16_t badPasses() const { return m_badPasses; }
+    void clearBadPasses() { m_badPasses = 0; }
 
     bool present(PowerChannel ch) const        { return m_ok[ch]; }
     bool hasAll() const;                  /* every real INA226 found? */
@@ -40,5 +46,6 @@ private:
     bool m_filter = true;
     float m_filtI[CH_COUNT] = {};
     bool m_filtInit[CH_COUNT] = {};
+    uint16_t m_badPasses = 0;       /* consecutive fully-failed sample passes */
     static const uint8_t kAddr[CH_COUNT];
 };

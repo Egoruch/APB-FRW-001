@@ -67,16 +67,18 @@ static void cmdI2C(Output &out, const std::vector<String> &a) {
         return;
     }
     if (sub == "reset") {
-        /* Re-init the driver under the lock, then release it before probing:
-         * I2CMux::begin() takes the same (non-recursive) mutex itself. */
-        if (i2cBusLock(1000)) {
-            Wire.end();
-            delay(10);
-            Wire.begin(PIN_I2C1_SDA, PIN_I2C1_SCL, I2C_BUS_SPEED);
+        /* Full GPIO-level bus recovery (release SDA / clock SCL / STOP), then
+         * re-probe the mux. The bus lock is held across the recovery so no
+         * other task calls Wire while the driver is being re-initialised
+         * (NULL-buffer errors / re-wedging). */
+        bool free = false;
+        if (i2cBusLock(2000)) {
+            free = i2cBusRecover();
             i2cBusUnlock();
         }
         app.mux.begin();
-        out.println("OK");
+        if (free) out.println("OK bus recovered");
+        else      out.println("ERROR SDA still held low - power-cycle the board");
         return;
     }
     if (sub == "mux" && a.size() >= 3) {

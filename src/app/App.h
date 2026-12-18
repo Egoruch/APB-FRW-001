@@ -108,6 +108,10 @@ public:
     uint8_t autoSleepMinutes() const { return m_sleepMin; }
     bool setAutoSleepVoltage(float v);
     bool setAutoSleepMinutes(uint8_t minutes);
+    /* Inactivity deep sleep after N minutes with no charger/load/user input
+     * (0 = off). Default 12 h. */
+    uint16_t inactivityMinutes() const { return m_inactMin; }
+    bool setInactivityMinutes(uint16_t minutes);
     PowerMeasurement &meas(PowerChannel ch) { return monitor.get(ch); }
 
     void setLight(uint8_t pct);
@@ -203,6 +207,8 @@ private:
     uint16_t m_sleepVmv = 4180;                   /* auto-sleep threshold mV */
     uint8_t m_sleepMin = 30;                      /* auto-sleep idle minutes (0=off) */
     uint32_t m_sleepSince = 0;                    /* auto-sleep idle timer */
+    uint16_t m_inactMin = 720;                    /* inactivity deep-sleep minutes (0=off) */
+    uint32_t m_inactSince = 0;                    /* inactivity idle timer */
 };
 
 

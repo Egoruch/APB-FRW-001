@@ -46,6 +46,11 @@
 #define AUTO_SLEEP_VOLTAGE_V    4.18f
 #define AUTO_SLEEP_MINUTES      30
 
+/* Deep sleep after a long inactivity period (no charger, no load, no user
+ * activity), independent of pack voltage. 0 = off. Default: 12 hours. */
+#define AUTO_INACT_HOURS        12
+#define AUTO_INACT_MINUTES      (AUTO_INACT_HOURS * 60)
+
 /* Charging keeps the UI awake (m_externalActive), which would otherwise let a
  * lit RGB effect run forever. Cap the strip indication while charging; the
  * strip goes idle after this window (warnings/low-battery still show). */

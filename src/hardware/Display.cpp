@@ -596,7 +596,7 @@ static const CfgItem kCfg[] = {
     {"screen","display screen"},
     {"rtc","rtc"}, {"sensor","sensor list"}, {"status","status"},
     {"rtos","rtos tasks"}, {"wakeup","wakeup"}, {"chargefull","chargefull"},
-    {"stats","display stats"}, {"filter","filter"}, {"sleep t","autosleep time"}, {"sleep V","autosleep voltage"}, {"soc","battery soc"},
+    {"stats","display stats"}, {"filter","filter"}, {"sleep t","autosleep time"}, {"sleep V","autosleep voltage"}, {"sleep i","autosleep inact"}, {"soc","battery soc"},
     {"cable","cable"},
     {"cable test","cable test 1.0"},
     {"rte","rte"},
@@ -621,8 +621,9 @@ static bool isStats(int i) { return i >= 0 && i < kCfgCount && strcmp(kCfg[i].na
 static bool isFilter(int i){ return i >= 0 && i < kCfgCount && strcmp(kCfg[i].name, "filter") == 0; }
 static bool isSleepT(int i){ return i >= 0 && i < kCfgCount && strcmp(kCfg[i].name, "sleep t") == 0; }
 static bool isSleepV(int i){ return i >= 0 && i < kCfgCount && strcmp(kCfg[i].name, "sleep V") == 0; }
+static bool isSleepI(int i){ return i >= 0 && i < kCfgCount && strcmp(kCfg[i].name, "sleep i") == 0; }
 static bool isSoc(int i){ return i >= 0 && i < kCfgCount && strcmp(kCfg[i].name, "soc") == 0; }
-static bool isSubList(int i) { return isMcu(i)||isMelody(i)||isBuzzer(i)||isFram(i)||isRgb(i)||isScreen(i)||isRtc(i)||isTimeout(i)||isLog(i)||isPortEnergy(i)||isStats(i)||isFilter(i)||isSleepT(i)||isSleepV(i)||isSoc(i); }
+static bool isSubList(int i) { return isMcu(i)||isMelody(i)||isBuzzer(i)||isFram(i)||isRgb(i)||isScreen(i)||isRtc(i)||isTimeout(i)||isLog(i)||isPortEnergy(i)||isStats(i)||isFilter(i)||isSleepT(i)||isSleepV(i)||isSleepI(i)||isSoc(i); }
 
 /* subcommand list for list-type items */
 static const char *const *subList(int i, int *n) {
@@ -640,6 +641,7 @@ static const char *const *subList(int i, int *n) {
     static const char *const subFilter[3] = {"status","on","off"};
     static const char *const subSleepT[5] = {"off","15","30","60","120"};
     static const char *const subSleepV[5] = {"3.80","4.00","4.10","4.18","4.20"};
+    static const char *const subSleepI[5] = {"off","1","6","12","24"};   /* hours */
     static const char *const subSoc[3] = {"status","voltage","energy"};
     static const char *const subLog[7] = {"status","enable","disable","level error","level warn","level info","level debug"};
     if (isMcu(i))     { *n = 6; return subMcu; }
@@ -656,6 +658,7 @@ static const char *const *subList(int i, int *n) {
     if (isFilter(i))   { *n = 3; return subFilter; }
     if (isSleepT(i))   { *n = 5; return subSleepT; }
     if (isSleepV(i))   { *n = 5; return subSleepV; }
+    if (isSleepI(i))   { *n = 5; return subSleepI; }
     if (isSoc(i))      { *n = 3; return subSoc; }
     if (isLog(i))     { *n = 7; return subLog; }
     *n = 0; return nullptr;
@@ -798,6 +801,12 @@ void Display::updateScreen3() {
             }
             else if (isSleepV(i)) snprintf(b, sizeof(b), "%s sleep V %.2fV", (i == m_cfgSel ? ">" : " "),
                                            m_app ? m_app->autoSleepVoltage() : 0.0f);
+            else if (isSleepI(i)) {
+                uint16_t m = m_app ? m_app->inactivityMinutes() : 0;
+                if (m == 0) snprintf(b, sizeof(b), "%s sleep i off", (i == m_cfgSel ? ">" : " "));
+                else if (m % 60 == 0) snprintf(b, sizeof(b), "%s sleep i %uh", (i == m_cfgSel ? ">" : " "), (unsigned)(m / 60));
+                else snprintf(b, sizeof(b), "%s sleep i %umin", (i == m_cfgSel ? ">" : " "), (unsigned)m);
+            }
             else if (isSoc(i)) snprintf(b, sizeof(b), "%s soc %s", (i == m_cfgSel ? ">" : " "),
                                         (m_app && m_app->battery.socMethod() == BatteryManager::SOC_ENERGY)
                                             ? "energy" : "voltage");

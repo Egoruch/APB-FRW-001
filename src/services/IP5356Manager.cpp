@@ -4,13 +4,12 @@
 #include "config/config.h"
 #include <Wire.h>
 
-/* Re-init the i2c-ng driver after it wedged (ESP_ERR_INVALID_STATE) - which
- * happens when a probe NACKs on an empty/sleeping mux channel. Must run under
- * the bus lock. */
+/* Recover the i2c-ng bus after a probe wedged it (ESP_ERR_INVALID_STATE) -
+ * happens when a probe NACKs on an empty/sleeping mux channel. Use the full
+ * GPIO-level recovery (9 SCL clocks + STOP + Wire re-init): a plain Wire
+ * end/begin did not reliably release a stuck bus. Must run under the bus lock. */
 static void recoverWire() {
-    Wire.end();
-    delay(5);
-    Wire.begin(PIN_I2C1_SDA, PIN_I2C1_SCL, I2C_BUS_SPEED);
+    i2cBusRecover();
 }
 
 IP5356Manager::IP5356Manager(I2CMux &mux)

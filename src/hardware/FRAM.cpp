@@ -371,6 +371,44 @@ bool FRAM::sleepPrefsSave(uint16_t mv, uint8_t minutes) {
     return ok;
 }
 
+/* Inactivity deep-sleep timeout at 0x0270 (minutes, 0 = off; stored as u16
+ * because 12 h = 720 min does not fit the u8 auto-sleep minutes field). */
+#define FRAM_INACT_OFFSET 0x0270u
+#define FRAM_INACT_MAGIC  0x494E4143u   /* "INAC" */
+#define FRAM_INACT_LEN    12u
+
+bool FRAM::inactPrefsLoad(uint16_t &minutes) {
+    if (!m_present) return false;
+    if (!i2cBusLock(200)) return false;
+    uint8_t b[FRAM_INACT_LEN];
+    bool ok = (m_fram.readArray((uint16_t)FRAM_INACT_OFFSET, (byte)FRAM_INACT_LEN, b) == 0);
+    i2cBusUnlock();
+    if (!ok) return false;
+    uint32_t magic, crc;
+    memcpy(&magic, b, 4);
+    memcpy(&crc, b + 8, 4);
+    if (magic != FRAM_INACT_MAGIC) return false;
+    if (crc != persist_crc32(b, 8)) return false;
+    memcpy(&minutes, b + 4, 2);
+    return minutes <= 20160;   /* up to 14 days */
+}
+
+bool FRAM::inactPrefsSave(uint16_t minutes) {
+    if (!m_present) return false;
+    uint8_t b[FRAM_INACT_LEN];
+    uint32_t magic = FRAM_INACT_MAGIC;
+    uint32_t crc;
+    memset(b, 0, sizeof(b));
+    memcpy(b, &magic, 4);
+    memcpy(b + 4, &minutes, 2);
+    crc = persist_crc32(b, 8);
+    memcpy(b + 8, &crc, 4);
+    if (!i2cBusLock(500)) return false;
+    bool ok = (m_fram.writeArray((uint16_t)FRAM_INACT_OFFSET, (byte)FRAM_INACT_LEN, b) == 0);
+    i2cBusUnlock();
+    return ok;
+}
+
 /* Current filter preference at 0x0230 (separate record). */
 #define FRAM_FILTER_OFFSET 0x0230u
 #define FRAM_FILTER_MAGIC  0x46494C54u   /* "FILT" */

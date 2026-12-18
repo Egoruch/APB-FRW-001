@@ -66,7 +66,12 @@ void App::begin() {
     Wire.begin(PIN_I2C1_SDA, PIN_I2C1_SCL, I2C_BUS_SPEED);
     /* No full-bus warm-up scan: the verified simple firmware inits INA226
      * directly after Wire.begin and it works fast; a wide scan perturbs the
-     * ESP32-C6 i2c-ng driver. */
+     * ESP32-C6 i2c-ng driver. A stuck bus line (hung slave holding SDA)
+     * survives CPU reboots, so run the GPIO recovery once at every boot -
+     * it is a no-op fast path when the bus is healthy. */
+    if (!i2cBusRecover())
+        Serial.println("[i2c] boot recovery: SDA still held low - bus may need power cycle");
+    mux.setMask(0);   /* a channel left selected across reset loads the bus */
 
     /* default GPIO init matching verified examples (ELOAD already forced low in setup) */
     pinMode(PIN_ELOAD_PWM, OUTPUT);
@@ -97,6 +102,10 @@ void App::begin() {
             m_sleepVmv = mv;
             m_sleepMin = mins;
         }
+    }
+    {
+        uint16_t mins = AUTO_INACT_MINUTES;
+        if (fram.isPresent() && fram.inactPrefsLoad(mins)) m_inactMin = mins;
     }
     /* Migrate the old per-cell default (4800) using the measured energy:
      * total capacity = Wh / 3.7 V. */
@@ -335,6 +344,7 @@ bool App::markActivityWoke() {
     bool idle = m_activityIdle;
     m_lastActivityMs = millis();
     m_sleepSince = 0;                       /* user activity restarts auto-sleep timer */
+    m_inactSince = 0;                       /* ... and the inactivity sleep timer */
     if (!idle) return false;
     m_activityIdle = false;
     uint8_t b = m_prevBrightness ? m_prevBrightness : DISP_BL_DEFAULT;
@@ -395,6 +405,14 @@ bool App::setAutoSleepMinutes(uint8_t minutes) {
     m_sleepMin = minutes;
     fram.sleepPrefsSave(m_sleepVmv, m_sleepMin);
     m_sleepSince = 0;
+    return true;
+}
+
+bool App::setInactivityMinutes(uint16_t minutes) {
+    if (minutes > 20160) return false;   /* up to 14 days */
+    m_inactMin = minutes;
+    fram.inactPrefsSave(m_inactMin);
+    m_inactSince = 0;
     return true;
 }
 
@@ -891,6 +909,28 @@ void App::monitorLoop() {
             pollPortProtocols();   /* port fast-charge protocol tags (I2C/mux) */
         }
         monitor.sampleAll();
+        /* I2C self-heal: if every INA226 read fails for 3+ passes (wedged
+         * i2c-ng driver / hung bus line) or a sensor is missing, recover the
+         * bus and re-probe the devices instead of leaving all values at 0. */
+        {
+            static uint32_t lastHealMs = 0;
+            uint32_t healNow = millis();
+            bool allBad = monitor.badPasses() >= 3;
+            bool missing = !monitor.hasAll();
+            if ((allBad || missing) && (uint32_t)(healNow - lastHealMs) >= 3000UL) {
+                lastHealMs = healNow;
+                Serial.printf("[i2c] heal: badPasses=%u allIna=%d\n",
+                              (unsigned)monitor.badPasses(), monitor.hasAll() ? 1 : 0);
+                if (i2cBusLock(1000)) {
+                    bool freed = i2cBusRecover();
+                    i2cBusUnlock();
+                    if (!freed) Serial.println("[i2c] heal: SDA still held low");
+                }
+                mux.begin();       /* re-probe mux, mask all channels off */
+                monitor.begin();   /* re-probe + re-init INA226s */
+                if (!fram.isPresent()) fram.reprobe();
+            }
+        }
         energy.update();
         battery.update(-batCurrent());   /* coulomb counter: positive = charging */
         {
@@ -1366,6 +1406,25 @@ void App::monitorLoop() {
                 }
             } else {
                 m_sleepSince = 0;
+            }
+        }
+        /* inactivity deep sleep: after N minutes with no charger, no load and
+         * no user activity -> deep sleep regardless of pack voltage. */
+        {
+            bool charger = (monitor.get(CH_C1).voltage > 3.7f) ||
+                           (monitor.get(CH_C2).voltage > 3.7f);
+            bool load = fabsf(monitor.get(CH_A1).current) > 0.05f ||
+                        fabsf(monitor.get(CH_A2).current) > 0.05f || eloadActive();
+            if (m_inactMin > 0 && !charger && !load) {
+                if (!m_inactSince) m_inactSince = millis();
+                else if ((uint32_t)(millis() - m_inactSince) >=
+                         (uint32_t)m_inactMin * 60000UL) {
+                    m_inactSince = 0;
+                    Serial.println("[pwr] inactivity -> deep sleep");
+                    enterDeepSleep();
+                }
+            } else {
+                m_inactSince = 0;
             }
         }
         vTaskDelay(pdMS_TO_TICKS(BATTERY_SAMPLE_MS));   /* 100 ms: finer mAh/Wh integration */

@@ -47,6 +47,7 @@ uint8_t PowerMonitor::begin() {
      * transactions, so the caller re-invokes this until the needed rail is
      * found (see monitorLoop). No slow Wire re-init retry here. */
     uint8_t found = 0;
+    m_badPasses = 0;
     if (!i2cBusLock(1000)) return 0;
     for (int i = 1; i < CH_COUNT; i++) {
         m_ina[i].setMaxCurrentShunt(8.19f, kShunt[i]);
@@ -69,11 +70,21 @@ void PowerMonitor::setCurrentFilter(bool on) {
     for (int i = 0; i < CH_COUNT; i++) m_filtInit[i] = false;
 }
 
-void PowerMonitor::sampleChannel(PowerChannel ch) {    if (ch == CH_BAT) return; /* computed elsewhere */
-    if (ch < 0 || ch >= CH_COUNT || !m_ok[ch]) return;
-    if (!i2cBusLock(50)) return;
-    m_meas[ch].voltage = m_ina[ch].getBusVoltage();
+bool PowerMonitor::sampleChannel(PowerChannel ch) {
+    if (ch == CH_BAT) return true; /* computed elsewhere */
+    if (ch < 0 || ch >= CH_COUNT || !m_ok[ch]) return true;
+    if (!i2cBusLock(50)) return false;
+    float v = m_ina[ch].getBusVoltage();
+    int err = m_ina[ch].getLastError();
     float raw = m_ina[ch].getCurrent();
+    if (m_ina[ch].getLastError() != 0) err = -1;
+    if (err != 0) {
+        /* I2C read failed: keep the last good sample instead of publishing 0
+         * (an all-zero dashboard is the classic wedged-bus symptom). */
+        i2cBusUnlock();
+        return false;
+    }
+    m_meas[ch].voltage = v;
     if (m_filter) {
         /* Fast EMA (~0.25 s) + 10 mA deadband: stable at rest, still tracks
          * load steps within a few 100 ms updates (10 Hz sampling). */
@@ -89,10 +100,21 @@ void PowerMonitor::sampleChannel(PowerChannel ch) {    if (ch == CH_BAT) return;
     }
     m_meas[ch].timestamp = millis();
     i2cBusUnlock();
+    return true;
 }
 
 void PowerMonitor::sampleAll() {
-    for (int i = 1; i < CH_COUNT; i++) sampleChannel((PowerChannel)i);
+    int present = 0, failed = 0;
+    for (int i = 1; i < CH_COUNT; i++) {
+        if (!m_ok[i]) continue;
+        present++;
+        if (!sampleChannel((PowerChannel)i)) failed++;
+    }
+    if (present > 0 && failed == present) {
+        if (m_badPasses < 60000) m_badPasses++;
+    } else {
+        m_badPasses = 0;
+    }
 }
 
 void PowerMonitor::resetChannel(PowerChannel) {
